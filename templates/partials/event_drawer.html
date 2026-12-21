@@ -1,0 +1,16 @@
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="event-drawer" id="eventDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true" hidden>
+  <div class="drawer-header">
+    <h2 id="drawerTitle">Event</h2>
+    <button class="icon-button" id="closeDrawer" type="button" aria-label="Close">×</button>
+  </div>
+  <div class="drawer-navigation">
+    <button class="button button-secondary button-small" id="previousEvent" type="button">← Previous</button>
+    <span id="drawerPosition" aria-live="polite"></span>
+    <button class="button button-secondary button-small" id="nextEvent" type="button">Next →</button>
+  </div>
+  <div id="drawerBanner"></div>
+  <div id="drawerAlert"></div>
+  <div class="tabs" id="drawerTabs" role="tablist" aria-label="Event views"></div>
+  <div id="drawerContent" class="drawer-content" role="tabpanel"></div>
+</aside>

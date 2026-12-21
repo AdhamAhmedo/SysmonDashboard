@@ -1,0 +1,323 @@
+<p align="center">
+  <img src="static/img/icon-256.png" alt="Sysmon Dashboard icon" width="120">
+</p>
+
+<h1 align="center">Sysmon Dashboard</h1>
+
+<p align="center">
+  A friendly, local web interface for <b>Microsoft Sysmon</b> on Windows.<br>
+  Browse events, get alerts, and choose what Sysmon records, without reading raw logs or editing XML by hand.
+</p>
+
+<p align="center">
+  <img alt="Version 2.3.2" src="https://img.shields.io/badge/version-2.3.2-2f75e8">
+  <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green">
+  <img alt="No cloud" src="https://img.shields.io/badge/data-stays%20on%20your%20PC-555">
+</p>
+
+![Overview page](docs/screenshots/overview.png)
+*Screenshots show sample data.*
+
+## What it does
+
+Sysmon writes a detailed diary of what happens on Windows: programs that start, network connections, DNS lookups, files created, registry changes. It has no screen of its own. **Sysmon Dashboard reads that diary and makes it easy to use.** It runs on your own computer and opens in your browser. No cloud, no account, no data leaves your PC.
+
+| | |
+|---|---|
+| **Events** | Search the whole log, filter by type and time, zoom a timeline, open any event for the details, raw XML and related events. |
+| **Alerts** | Rules that watch for things you care about, with about 50 ready-made rules (MITRE ATT&CK references), status and notes. |
+| **Configuration** | Edit, validate, back up and apply the Sysmon configuration. Build rules without writing XML. |
+| **Export** | CSV or JSON. No personal details unless you tick the box. |
+
+It is made for people learning Windows monitoring, students, IT support, SOC analysts, and anyone curious about what their own computer is doing.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/events.png" alt="Events page"><br><sub><b>Events</b>: search and filter the whole log</sub></td>
+    <td width="50%"><img src="docs/screenshots/event-details.png" alt="Event details"><br><sub><b>Details</b>: every field, and which rule recorded it</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/alerts.png" alt="Alerts page"><br><sub><b>Alerts</b>: rules, status and notes</sub></td>
+    <td width="50%"><img src="docs/screenshots/configuration.png" alt="Configuration page"><br><sub><b>Configuration</b>: edit, back up and apply</sub></td>
+  </tr>
+</table>
+
+Open a section below for the details.
+
+<details>
+<summary><b>Quick Start</b></summary>
+
+<br>
+
+1. **Get Sysmon** from Microsoft: <https://learn.microsoft.com/sysinternals/downloads/sysmon>. Click *Download Sysmon* and unzip it, for example to `C:\Tools\Sysmon`.
+2. **Get Python 3.10 or newer** from <https://www.python.org/downloads/> if you do not have it. In the installer, tick **Add python.exe to PATH**.
+3. **Download this project** (green *Code* button, then *Download ZIP*) and unzip it, for example to `C:\Tools\SysmonDashboard`.
+4. **Double-click `start.bat`.** When it asks *Restart as administrator?*, press **Y** and accept the Windows prompt. The first start sets itself up (it needs internet once). Your browser opens the dashboard.
+5. Open **Configuration**, type the path to `Sysmon64.exe` and press **Install Sysmon with this configuration**.
+6. Open a program, then go to **Events** and press **Refresh**. Your first events are there.
+
+Keep the black window open while you use the dashboard. Close it to stop.
+
+</details>
+
+<details>
+<summary><b>Installation</b></summary>
+
+<br>
+
+### What you need
+
+* **Windows 10/11 or Windows Server.** Sysmon is a Windows tool. The dashboard also starts on other systems, but cannot read Sysmon events there.
+* **Python 3.10 or newer.**
+* **Sysmon** from Microsoft.
+* A modern browser (Edge, Chrome, Firefox).
+* **Administrator rights** to read the Sysmon log and to change Sysmon's configuration.
+
+### 1. Download Sysmon
+
+Sysmon is a free tool from the Microsoft Sysinternals suite. It is not included in this project.
+
+1. Open <https://learn.microsoft.com/sysinternals/downloads/sysmon>.
+2. Click **Download Sysmon** and save the ZIP file.
+3. Unzip it to a folder you will keep, for example `C:\Tools\Sysmon`. It contains `Sysmon64.exe` (64-bit Windows, the usual choice) and `Sysmon.exe`.
+
+### 2. Download the dashboard
+
+Use the green **Code** button on the project page, then **Download ZIP**, and unzip it, for example to `C:\Tools\SysmonDashboard`. If you use Git, you can clone the repository instead.
+
+### 3. Start the dashboard
+
+Double-click **`start.bat`**. The first time, it:
+
+1. checks for Python 3.10 or newer,
+2. creates a private Python environment in the project folder,
+3. installs the one requirement (Flask), which needs an internet connection once.
+
+After that, starts are instant. Your browser opens <http://127.0.0.1:5000/>.
+
+### 4. Run it as administrator
+
+Windows only lets administrators read the Sysmon log and change a Sysmon configuration. Pick one way:
+
+| Way | How |
+|---|---|
+| **Easiest** | Double-click `start.bat`. When it asks *Restart as administrator?*, press **Y**, then answer **Yes** in the Windows prompt. |
+| **Right-click** | Right-click `start.bat`, choose **Run as administrator**. |
+| **Desktop shortcut** | Double-click `Create Desktop Shortcut.bat` once. It puts a *Sysmon Dashboard* shortcut with the program icon on your desktop. The shortcut asks Windows for administrator rights each time. |
+| **Terminal** | Open PowerShell as administrator (Start menu, type *PowerShell*, right-click, *Run as administrator*), then run the commands below. |
+
+```powershell
+cd C:\Tools\SysmonDashboard
+py -3 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python app.py
+```
+
+You can check it worked: on the **Overview** page, the Sysmon panel shows *Administrator rights: Yes*.
+
+If you only want to look at the Configuration page, no special rights are needed. As an alternative to running as administrator for reading events, you can add your account to the **Event Log Readers** group and sign in again. Changing Sysmon's configuration always needs administrator rights.
+
+### 5. Install Sysmon
+
+You can do this from the dashboard or by hand.
+
+**From the dashboard:** open **Configuration** and read the *Sysmon status* panel. In short: click **Save draft** (the *Balanced* configuration is already loaded), type the path to `Sysmon64.exe`, and press **Install Sysmon with this configuration**.
+
+**By hand** (PowerShell as administrator, in the folder that contains `Sysmon64.exe`):
+
+```powershell
+.\Sysmon64.exe -accepteula -i "C:\Tools\SysmonDashboard\config\SysmonDashboard.xml"
+```
+
+The Configuration page shows this command with your real path in a copy box. Later changes are applied with `Sysmon64.exe -c <file>`, which the **Apply to Sysmon** button does for you. To remove Sysmon: `Sysmon64.exe -u`.
+
+### Updating the dashboard
+
+Download the new version and unzip it into a new folder. To keep your alerts and your draft, copy these from the old folder into the new one: the `data` folder, and from `config` the file `SysmonDashboard.xml` and the `backups` and `applied` folders. Start the new `start.bat`.
+
+</details>
+
+<details>
+<summary><b>How to Use the Program</b></summary>
+
+<br>
+
+The pages are in the bar at the top. The **⋯ menu** (top right) opens Help: how to use the current page, questions and answers, glossary, troubleshooting and About.
+
+Words used in the dashboard:
+
+| Word | Meaning |
+|---|---|
+| **Event** | One recorded action, for example "a program started". |
+| **Event ID** | The number for the kind of event: 1 = program started, 3 = network connection, 11 = file created, 22 = DNS lookup, and so on. |
+| **Rule** (alert rule) | A description of something to look for. |
+| **Condition** | One comparison inside a rule, such as *Image contains powershell.exe*. |
+| **Alert** | A notice that an event matched one of your rules. A reason to look closer, not proof of a problem. |
+| **Configuration** | The XML file that tells Sysmon which events to record and which to skip. |
+
+### Overview
+
+Sysmon status, number of events in the log, alerts that need review, the background monitor, activity by type and the latest events. Click an event or an alert to open it.
+
+### Events
+
+![Events page](docs/screenshots/events.png)
+
+Newest events first, one page at a time, so even a huge log stays fast.
+
+* **Search** finds events containing **all** your words, in any order. Use "quotes" for an exact phrase. The whole log is searched, with a progress bar; **Stop** keeps the results so far. Pasting a date and time into the search box jumps to that moment.
+* **Type** filters by one event ID or a group. **Time** offers recent periods, **Around a moment** (one exact time plus a tolerance), or a custom From/To, exact to the second.
+* **Timeline:** click a bar to zoom in, down to single seconds.
+* **Columns** chooses what the table shows, including source and destination address and port (IPv4 and IPv6), user and protocol.
+* **Click a row** for the details panel:
+  * **Details:** a one-line description and every field, grouped. Words you searched for are highlighted. The **⋯ menu** has *Which Sysmon rule recorded this?*, *Copy fields* and *Copy raw XML*.
+  * **Raw XML:** the log entry as Windows stored it.
+  * **Related:** the same process, its parent and children, or everything near that moment.
+
+![Event details](docs/screenshots/event-details.png)
+
+### Alerts
+
+![Alerts page](docs/screenshots/alerts.png)
+
+* **Alerts** tab: every alert with event time, severity, status and rule. Click an alert to open its event. If Windows has already removed the event from the log, the **saved copy** is shown. Set a **status** (New, Reviewing, Resolved, Ignored) and a **note**.
+* **Archive or delete.** *Archive all* moves alerts to an archive and keeps them (turn on *Show archive*). **Delete** removes the selected alerts for good, and asks first.
+* **Rules** tab: your rules. **Rule library** has about 50 ready-made rules grouped by topic. Rules can be exported and imported as a file, which also moves them to another computer.
+* **Check past events** tests your rules against events already in the log. A background monitor checks new events every 30 seconds while the dashboard runs.
+* Matching ignores upper and lower case. For "one of" and "contains any of", separate values with `;`.
+
+### Configuration
+
+![Configuration page](docs/screenshots/configuration.png)
+
+Edit, validate, save, back up and apply the Sysmon configuration. You work on a **draft**. **Nothing changes in Sysmon until you press Apply.**
+
+* **What the draft records** says, per event type: everything, only matches, everything except matches, or nothing.
+* **Rule Builder:** add rules without writing XML. Give your rules a **name**: the name is written into every event the rule records.
+* **Which rule recorded an event?** Open an event, then **⋯ → Which Sysmon rule recorded this?** The rule is searched in the draft, in every configuration applied through the dashboard and in the backups, and you can view it, load it or remove it.
+* **Backups** are made before each save (the newest 10 are kept): compare, restore or delete them. **Applied to Sysmon** lists every configuration applied through the dashboard (the newest 50 are kept).
+
+### Export
+
+CSV or JSON, with a time range and event type if wanted. By default only time, event ID, event type, record number and provider are written. **Include detailed information** adds computer, program, summary and every field, which can contain usernames, file names and command lines, so review the file before sharing it.
+
+</details>
+
+<details>
+<summary><b>Configure Sysmon correctly</b></summary>
+
+<br>
+
+1. Open **Configuration**. The *Balanced* template is loaded as your draft. It records programs starting, new executables and scripts, startup entries, network and DNS, without drowning you in routine events. *Minimal* and *High-volume* templates are in the *Template* list.
+2. Press **Save draft**. A backup of the previous draft is made automatically.
+3. Type the path to `Sysmon64.exe` in the *Apply* panel.
+4. First time: **Install Sysmon with this configuration**. Later: **Apply to Sysmon**. Both need administrator rights.
+5. If Sysmon rejects the file, the reason is explained in plain words. A common cause is the **schema version**: your Sysmon only accepts configurations written for a version it understands. Press **Match schema version** and the draft is fixed in one click.
+6. Check the result: the Sysmon panel says *Sysmon is running*. Open a program, then press **Refresh** on **Events**.
+7. Make the log bigger if busy event types fill it quickly: *Event Viewer → Applications and Services Logs → Microsoft → Windows → Sysmon → Operational → Properties*. When it is full, Windows overwrites the oldest events. Alerts keep a saved copy of their event, so those survive.
+8. For alerts: open **Alerts → Rules → Rule library**, add rules you care about, then press **Check past events**.
+
+</details>
+
+<details>
+<summary><b>Troubleshooting</b></summary>
+
+<br>
+
+| What you see | What to do |
+|---|---|
+| Windows shows "Windows protected your PC" when you start `start.bat` | The file came from the internet and is not signed. If you downloaded it from this project's page, click **More info**, then **Run anyway**. |
+| "Windows blocked access to the Sysmon log" | Start the dashboard as administrator (see *Installation*, step 4), or add your account to the **Event Log Readers** group and sign in again. |
+| "Sysmon is not installed yet" or "log was not found" | Follow *Install Sysmon*. If it is installed, check that the service is running: `sc query Sysmon64`. |
+| The log is empty | Sysmon only records after it starts, and only what the configuration allows. Open a program, then press Refresh. In **Configuration**, check *What this configuration records*. |
+| "Administrator rights are required" when applying | Close the dashboard and start it again as administrator. |
+| Sysmon rejects the configuration | Use **Match schema version** on the Configuration page. |
+| The browser says the site cannot be reached | The black window must stay open. Start `start.bat` again. If port 5000 is busy: `start.bat --port 5001`. |
+| `start.bat` says Python is required | Install Python 3.10 or newer from python.org and tick **Add python.exe to PATH**. Then start it again. |
+| Few alerts appear | The rule's event type may not be recorded by your configuration, or its field names may not match. Use **Check past events** and compare with the fields in the event details. |
+| Events disappear from the log | The Sysmon log has a maximum size. See step 7 of *Configure Sysmon correctly*. |
+
+</details>
+
+<details>
+<summary><b>Privacy and security</b></summary>
+
+<br>
+
+* The server listens on **127.0.0.1 only**. It is not reachable from other computers.
+* Requests whose `Host` is not localhost are refused, and cross-site write requests are refused. This protects against web pages trying to reach the dashboard through your browser.
+* A strict **Content-Security-Policy** forbids external scripts and styles. The dashboard makes **no external network requests**: no CDNs, no web fonts, no analytics.
+* Configuration XML is parsed with `DOCTYPE` and entity declarations refused. Backup and template names are checked against path traversal. Commands run without a shell, and only against files named `Sysmon.exe` or `Sysmon64.exe` on a local path.
+* Private event details are not logged by the application. Alerts keep a copy of their event on your computer (you can turn this off in Alerts, ⋯ menu). Exports exclude personal details by default.
+* Your data lives in `data/`, `config/SysmonDashboard.xml` and `config/backups/` (or in the folder named by `SYSMON_DASHBOARD_HOME`). All of it is excluded from Git.
+
+Use the dashboard only on computers you own or are allowed to monitor.
+
+</details>
+
+<details>
+<summary><b>Advanced options</b></summary>
+
+<br>
+
+```text
+python app.py [--port 5000] [--no-browser] [--no-monitor]
+```
+
+| Setting | Purpose |
+|---|---|
+| `--port N` or `SYSMON_DASHBOARD_PORT` | Port to listen on (default 5000). |
+| `--no-browser` | Do not open the browser automatically. |
+| `--no-monitor` | Turn off background alert monitoring. |
+| `SYSMON_DASHBOARD_HOME` | Folder for your data, configuration draft and backups (default: the project folder). Useful if the project lives in a read-only location. |
+
+The Sysmon element and field knowledge is in `services/sysmon_schema.py`. If a new Sysmon version adds event types or fields, add them there and both the Rule Builder and the validator pick them up.
+
+</details>
+
+<details>
+<summary><b>Known limitations</b></summary>
+
+<br>
+
+* **Windows behaviour was developed against a simulated event log.** Real systems can differ. If something behaves differently on your computer, please open an issue and include the message shown.
+* The Rule Builder's field and condition lists follow Sysmon's public documentation (Sysmon 15.x era) and may lag behind newer versions. Sysmon always has the last word. **Show what this Sysmon supports** compares the two.
+* Searching a multi-million-event log for rare text reads every event, so it can take minutes (there is a progress bar and a Stop button).
+* Overview statistics use the latest 5,000 events. The timeline shows the newest 5,000 events of the chosen period.
+* The dashboard cannot stop Windows from overwriting the oldest events in the Sysmon log. It keeps copies of alerted events instead.
+* The alert monitor runs only while the dashboard is running. It is not a Windows service.
+* Windows localises some tool output. Detection uses numeric codes where possible, but non-English systems are less tested.
+* Dark theme only.
+
+</details>
+
+<details>
+<summary><b>Project layout</b></summary>
+
+<br>
+
+```text
+app.py                      start-up and Flask app factory
+start.bat                   Windows launcher (double-click)
+Create Desktop Shortcut.bat puts a shortcut with the icon on your desktop
+version.py                  the one place the version number lives
+requirements.txt            the one requirement: Flask
+routes/                     HTTP endpoints (one file per page)
+services/                   events, alerts and the rule library, configuration, export, Sysmon
+  sysmon_schema.py          Sysmon event types, fields and conditions
+utils/                      paths, validation, security headers, time parsing
+templates/  static/         the web interface (css, js, img; no external resources)
+config/examples/            Balanced, Minimal and High-volume Sysmon configurations
+docs/screenshots/           the pictures in this README
+data/  exports/             your data (created on use, never committed)
+```
+
+</details>
+
+## License and credits
+
+MIT, see [LICENSE](LICENSE).
+
+Sysmon is a Microsoft Sysinternals product and is not included in this project. This project is not affiliated with or endorsed by Microsoft.

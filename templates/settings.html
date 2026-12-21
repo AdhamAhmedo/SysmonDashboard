@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Configuration · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="page-heading"><div><h1>Configuration</h1></div></section>
+
+<div class="settings-grid">
+  <div class="settings-main">
+
+    <section class="panel editor-panel" id="editor">
+      <div class="panel-heading"><div><h2>Draft</h2><p class="muted" id="draftState" role="status">Loading…</p></div>
+        <span class="status-pill" id="validityPill">Checking…</span></div>
+      <div id="findNotice"></div>
+      <div class="editor-toolbar">
+        <label class="sr-only" for="templateSelect">Template</label>
+        <select class="select-control" id="templateSelect"><option value="">Template…</option></select>
+        <button class="button button-secondary button-small" id="loadTemplate" type="button">Load</button>
+        <label class="button button-secondary button-small file-button">Import XML<input id="importFile" type="file" accept=".xml,text/xml,application/xml"></label>
+        <button class="button button-secondary button-small" id="exportXml" type="button">Download</button>
+        <span class="toolbar-spacer"></span>
+        <button class="button button-secondary button-small" id="formatXml" type="button">Tidy layout</button>
+      </div>
+      <label class="sr-only" for="xmlEditor">Sysmon configuration XML</label>
+      <textarea class="xml-editor" id="xmlEditor" spellcheck="false" autocomplete="off" wrap="off" aria-describedby="validationBox"></textarea>
+      <div class="editor-footer">
+        <div class="editor-meta" id="editorMeta"></div>
+        <div><button class="button button-secondary" id="revertDraft" type="button">Discard changes</button>
+          <button class="button button-primary" id="saveDraft" type="button">Save draft</button></div>
+      </div>
+      <div id="validationBox" class="validation-box" aria-live="polite"></div>
+    </section>
+
+    <section class="panel builder-panel" id="builder">
+      <div class="panel-heading"><div><h2>Rule Builder</h2></div></div>
+      <div class="two-fields">
+        <div><label class="field-label" for="bEvent">Event type <span id="bEventHelp"></span></label><select class="select-control full-width" id="bEvent"></select></div>
+        <div><label class="field-label" for="bName">Rule name <span id="bNameHelp"></span></label><input class="text-control" id="bName" maxlength="100" placeholder="Shown on every event this rule records"></div>
+      </div>
+      <p class="hint-text" id="bEventNote"></p>
+      <fieldset class="format-choice"><legend class="field-label">Action <span id="bModeHelp"></span></legend>
+        <label class="radio-card"><input type="radio" name="bMode" value="include" checked><span><strong>Include</strong><small>Record only matches</small></span></label>
+        <label class="radio-card"><input type="radio" name="bMode" value="exclude"><span><strong>Exclude</strong><small>Record everything except matches</small></span></label>
+      </fieldset>
+      <div class="condition-heading"><span class="field-label inline">Conditions <span id="bCondHelp"></span></span>
+        <div class="inline-controls"><label class="sr-only" for="bLogic">Combine conditions with</label>
+          <select class="select-control" id="bLogic"><option value="and">ALL must match (AND)</option><option value="or">ANY can match (OR)</option></select>
+          <button class="button button-secondary button-small" id="bAddCondition" type="button">+ Add condition</button></div></div>
+      <div class="conditions-list" id="bConditions"></div>
+      <div id="bError" class="notice notice-error" role="alert" hidden></div>
+      <div class="editor-actions"><button class="button button-primary" id="bAdd" type="button">Add rule to the draft</button></div>
+    </section>
+
+    <section class="panel" id="summaryPanel">
+      <div class="panel-heading"><div><h2>What the draft records</h2></div></div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Summary of event types"><table class="summary-table"><caption class="sr-only">Summary of event types in the configuration</caption>
+        <thead><tr><th scope="col">EVENT TYPE</th><th scope="col">ID</th><th scope="col">RECORDS</th><th scope="col">RULES</th><th scope="col">VOLUME</th></tr></thead>
+        <tbody id="summaryRows"><tr><td colspan="5" class="empty-cell">Loading…</td></tr></tbody></table></div>
+    </section>
+  </div>
+
+  <aside class="settings-side">
+    <section class="panel side-panel" id="setup">
+      <h2>Sysmon</h2>
+      <div class="service-state"><span class="service-orb" id="setupOrb" aria-hidden="true">◉</span><div><strong id="setupTitle">Checking…</strong><small id="setupText"></small></div></div>
+      <div id="schemaRow" class="schema-row" hidden></div>
+      <div id="setupGuide"></div>
+    </section>
+
+    <section class="panel side-panel apply-panel" id="apply">
+      <h2>Apply</h2>
+      <p class="muted" id="applyState"></p>
+      <label class="field-label" for="exePath">Sysmon64.exe</label>
+      <input class="text-control" id="exePath" placeholder="Found automatically when installed" autocomplete="off">
+      <p class="hint-text" id="applyHint"></p>
+      <div class="button-row stacked">
+        <button class="button button-primary button-block" id="applyButton" type="button">Apply to Sysmon</button>
+        <button class="button button-secondary button-block" id="showActive" type="button">Show what Sysmon is using</button>
+        <button class="button button-ghost button-block" id="showSupported" type="button">Show what this Sysmon supports</button>
+      </div>
+      <div id="applyResult" class="apply-result" aria-live="polite"></div>
+    </section>
+
+    <section class="panel side-panel" id="backups">
+      <h2>Backups</h2>
+      <p class="muted" id="backupSummary">Loading…</p>
+      <div class="backup-toolbar"><label><input type="checkbox" id="backupAll"> Select all</label>
+        <button class="button button-danger button-small" id="deleteSelected" type="button">Delete selected</button>
+        <button class="button button-ghost button-small" id="deleteAll" type="button">Delete all</button></div>
+      <div class="backup-list" id="backupList"></div>
+      <details class="applied-details" id="appliedDetails"><summary id="appliedSummary">Applied to Sysmon</summary>
+        <div class="backup-list" id="appliedList"></div></details>
+    </section>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/settings.js') }}"></script>{% endblock %}

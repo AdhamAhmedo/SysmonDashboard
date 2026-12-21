@@ -1,0 +1,347 @@
+'use strict';
+
+const state = {
+  events: [], cursors: [null], page: 0, nextCursor: null, more: false, capped: false, scanned: 0,
+  logRecords: null, requestId: 0, stop: false,
+};
+
+const TYPE_OPTIONS = [
+  ...Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value: `category:${value}`, label: `Group: ${label}` })),
+  ...Object.entries(EVENT_NAMES).map(([id, name]) => ({ value: `event_id:${id}`, label: `${id} · ${name}` })),
+];
+
+const COLUMNS = [
+  { key: 'time', label: 'Time', fixed: true }, { key: 'type', label: 'Type', on: true }, { key: 'process', label: 'Program', on: true },
+  { key: 'user', label: 'User', on: false }, { key: 'src', label: 'Source address:port', on: true }, { key: 'dst', label: 'Destination address:port', on: true },
+  { key: 'proto', label: 'Protocol', on: false }, { key: 'details', label: 'What happened', fixed: true },
+];
+const FILTER_KEYS = ['q', 'type', 'mode', 'at', 'tol', 'from', 'to', 'size'];
+
+/* ---------- columns ---------- */
+function visibleColumns() {
+  let saved = null;
+  try { saved = JSON.parse(safeStorage((s) => s.getItem('eventColumns')) || 'null'); } catch (error) { saved = null; }
+  return COLUMNS.filter((c) => c.fixed || (saved && c.key in saved ? saved[c.key] : c.on));
+}
+function saveColumns(map) { safeStorage((s) => s.setItem('eventColumns', JSON.stringify(map))); }
+
+function renderColumnsMenu() {
+  const menu = clear($('#columnsMenu'));
+  const shown = new Set(visibleColumns().map((c) => c.key));
+  COLUMNS.filter((c) => !c.fixed).forEach((c) => menu.append(h('label', { class: 'menu-check' },
+    h('input', { type: 'checkbox', checked: shown.has(c.key), onChange: (e) => {
+      const map = Object.fromEntries(COLUMNS.filter((x) => !x.fixed).map((x) => [x.key, x.key === c.key ? e.target.checked : shown.has(x.key)]));
+      saveColumns(map); renderColumnsMenu(); renderTable(); } }), ` ${c.label}`)));
+}
+
+/* ---------- filters: controls <-> URL ---------- */
+function readFilters() {
+  return {
+    q: $('#searchInput').value.trim(), type: $('#typeFilter').value, mode: $('#timeMode').value,
+    at: localInputToIso($('#atTime').value), tol: $('#atTol').value,
+    from: localInputToIso($('#fromTime').value), to: localInputToIso($('#toTime').value), size: $('#pageSize').value,
+  };
+}
+
+function writeFilters(f) {
+  $('#searchInput').value = f.q || '';
+  $('#typeFilter').value = f.type || '';
+  $('#timeMode').value = f.mode || '';
+  $('#atTime').value = f.at ? toLocalInput(new Date(f.at)) : '';
+  $('#atTol').value = f.tol || '0';
+  $('#fromTime').value = f.from ? toLocalInput(new Date(f.from)) : '';
+  $('#toTime').value = f.to ? toLocalInput(new Date(f.to)) : '';
+  $('#pageSize').value = f.size || '100';
+  showTimeInputs();
+}
+
+function showTimeInputs() {
+  const mode = $('#timeMode').value;
+  $('#timeAround').hidden = mode !== 'around';
+  $('#timeCustom').hidden = mode !== 'custom';
+}
+
+function syncUrl() {
+  const f = readFilters();
+  const params = new URLSearchParams();
+  FILTER_KEYS.forEach((k) => { if (f[k] && !(k === 'size' && f[k] === '100') && !(k === 'tol' && f[k] === '0')) params.set(k, f[k]); });
+  const query = params.toString();
+  history.replaceState(null, '', query ? `?${query}` : location.pathname);
+  safeStorage((s) => s.setItem('eventFilters', query));
+}
+
+function restoreFilters() {
+  let query = location.search.slice(1);
+  const hasFilter = FILTER_KEYS.some((k) => new URLSearchParams(query).has(k));
+  if (!hasFilter && !new URLSearchParams(query).has('record') && !new URLSearchParams(query).has('alert')) query = safeStorage((s) => s.getItem('eventFilters')) || '';
+  const params = new URLSearchParams(query);
+  const f = {};
+  FILTER_KEYS.forEach((k) => { f[k] = params.get(k) || ''; });
+  writeFilters(f);
+}
+
+function timeParams(params, f) {
+  if (f.mode === 'around' && f.at) {
+    const centre = new Date(f.at).getTime();
+    const tol = Number(f.tol) * 1000;
+    params.set('from', new Date(centre - tol).toISOString());
+    params.set('to', new Date(centre + tol + 999).toISOString());
+  } else if (f.mode === 'custom') {
+    if (f.from) params.set('from', f.from);
+    if (f.to) params.set('to', new Date(new Date(f.to).getTime() + 999).toISOString());
+  } else if (f.mode) {
+    params.set('since_minutes', f.mode);
+  }
+  return params;
+}
+
+function typeParams(params, f) {
+  if (f.type) { const [key, value] = f.type.split(':'); params.set(key, value); }
+  return params;
+}
+
+function hasNarrowFilters(f = readFilters()) { return Boolean(f.type || f.mode); }
+
+/* A pasted date/time (as shown in the table, or as stored) means "show me that moment". */
+function detectMoment(text) {
+  let t = String(text || '').trim().replace(/^["'“”]+|["'“”]+$/g, '');
+  if (!t || t.length > 40) return null;
+  if (/^\d{1,2}:\d{2}(:\d{2})?\s*([AP]M)?$/i.test(t)) t = `${new Date().toDateString()} ${t}`;
+  else if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(t) && !/[zZ+]/.test(t)) t = `${t.replace(' ', 'T')}Z`;   // Sysmon's UtcTime is UTC
+  else if (!/\d{1,2}:\d{2}/.test(t)) return null;
+  const date = new Date(t);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function parseTerms(text) {
+  return [...String(text || '').matchAll(/"([^"]+)"|(\S+)/g)].map((m) => m[1] || m[2]).filter(Boolean);
+}
+
+function showProblem(error) {
+  const host = $('#eventsProblem');
+  if (!error) { host.replaceChildren(); return; }
+  host.replaceChildren(h('div', { class: 'notice notice-warning', role: 'alert' },
+    h('strong', null, friendly(error)), ' ', eventErrorHelp(error.kind),
+    error.kind === 'not_found' ? [' ', h('a', { class: 'text-link', href: '/settings#setup' }, 'Open the setup guide')] : null));
+}
+
+/* ---------- table ---------- */
+function cellFor(column, event) {
+  switch (column.key) {
+    case 'time': return h('td', { class: 'event-time' }, formatTime(event.time));
+    case 'type': return h('td', { class: 'nowrap' }, h('span', { class: 'event-id' }, event.id), ' ', h('span', { class: 'type-name' }, eventTypeName(event.id)));
+    case 'process': return h('td', { class: 'nowrap' }, event.process || '—');
+    case 'user': return h('td', { class: 'nowrap' }, event.user || '—');
+    case 'src': return h('td', { class: 'nowrap mono-cell' }, event.src || '—');
+    case 'dst': return h('td', { class: 'nowrap mono-cell' }, event.dst || '—');
+    case 'proto': return h('td', { class: 'nowrap' }, event.proto || '—');
+    default: return h('td', { class: 'event-summary-cell', title: event.details }, event.details);
+  }
+}
+
+function renderTable() {
+  const columns = visibleColumns();
+  $('#eventHead').replaceChildren(h('tr', null, columns.map((c) => h('th', { scope: 'col' }, c.label.toUpperCase()))));
+  const rows = [];
+  if (!state.events.length) {
+    const filtered = $('#searchInput').value || hasNarrowFilters();
+    rows.push(h('tr', null, h('td', { colspan: columns.length, class: 'empty-cell' },
+      filtered ? 'No events match these filters.' : 'No events yet. If Sysmon is installed, use the computer for a moment and press Refresh.')));
+  }
+  state.events.forEach((event, index) => {
+    const row = h('tr', { tabindex: '0', class: 'clickable-row', 'aria-label': `${eventTypeName(event.id)} at ${formatTime(event.time)}. Press Enter for details.` }, columns.map((c) => cellFor(c, event)));
+    row.addEventListener('click', () => openDetail(index));
+    row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(index); } });
+    rows.push(row);
+  });
+  $('#eventRows').replaceChildren(...rows);   // swapped in one step: the page never collapses, so it never jumps
+}
+
+function openDetail(index) {
+  EventDetail.open({
+    items: state.events, index, terms: parseTerms($('#searchInput').value),
+    load: async (item) => { const data = await api(`/api/events/${item.record_id}`); return { event: data.event, source: 'live', alert: null }; },
+  });
+}
+
+function renderMeta(searching = false) {
+  const count = state.events.length;
+  $('#resultCount').textContent = searching ? `Searching… ${formatNumber(count)} found so far` : (count ? `${formatNumber(count)} events` : 'No events');
+  $('#pageInfo').textContent = `Page ${state.page + 1}`;
+  $('#newerPage').disabled = state.page === 0 || searching;
+  $('#olderPage').disabled = !state.more || searching;
+  const note = $('#searchNote');
+  const nodes = [];
+  if (!searching && state.capped) {
+    nodes.push(`Search paused after ${formatNumber(state.scanned)} events. `, h('button', { class: 'text-link link-button', type: 'button', onClick: () => loadPage({ append: true }) }, 'Continue searching older events'));
+  }
+  note.replaceChildren(...nodes);
+}
+
+function updateProgress(collected) {
+  $('#searchProgress').hidden = false;
+  const bar = $('#progressBar');
+  const usable = state.logRecords && !hasNarrowFilters();
+  if (usable) { bar.max = 100; bar.value = Math.min(99, Math.round((state.scanned / state.logRecords) * 100)); } else bar.removeAttribute('value');
+  $('#progressText').textContent = `Searched ${formatNumber(state.scanned)} events` + (usable ? ` (about ${bar.value}%)` : '') + ` · ${formatNumber(collected)} found`;
+}
+
+/* ---------- loading ---------- */
+async function loadPage({ append = false } = {}) {
+  const mine = ++state.requestId;
+  state.stop = false;
+  const f = readFilters();
+  const limit = Number(f.size);
+  let cursor = append ? state.nextCursor : state.cursors[state.page];
+  let collected = append ? [...state.events] : [];
+  state.scanned = append ? state.scanned : 0;
+  state.capped = false;
+  const wrap = $('#tableWrap');
+  wrap.setAttribute('aria-busy', 'true');
+  $('#searchProgress').hidden = true;
+  try {
+    for (;;) {
+      const params = typeParams(timeParams(new URLSearchParams(), f), f);
+      params.set('limit', String(Math.max(1, limit - collected.length)));
+      if (f.q) params.set('q', f.q);
+      if (cursor) params.set('before', cursor);
+      const data = await api(`/api/events?${params}`);
+      if (mine !== state.requestId) return;
+      collected = collected.concat(data.events);
+      state.scanned += data.scanned;
+      state.events = collected; state.nextCursor = data.next_cursor; state.more = data.more; state.capped = data.scan_capped;
+      renderTable();
+      if (state.capped && collected.length >= limit) { state.capped = false; state.more = true; }
+      if (state.capped && !state.stop) { updateProgress(collected.length); renderMeta(true); cursor = data.next_cursor; continue; }
+      break;
+    }
+    showProblem(null);
+  } catch (error) {
+    if (mine !== state.requestId) return;
+    if (!append) { state.events = []; state.more = false; }
+    state.capped = false;
+    showProblem(error);
+    if (!error.kind) toast(friendly(error), 'error');
+  } finally {
+    if (mine === state.requestId) { wrap.setAttribute('aria-busy', 'false'); $('#searchProgress').hidden = true; }
+  }
+  if (mine === state.requestId) { renderTable(); renderMeta(false); }
+}
+
+function goOlder() {
+  if (!state.more) return;
+  state.cursors = state.cursors.slice(0, state.page + 1);
+  state.cursors.push(state.nextCursor);
+  state.page += 1;
+  loadPage();
+}
+function goNewer() { if (state.page > 0) { state.page -= 1; loadPage(); } }
+
+function startOver() {
+  const moment = detectMoment($('#searchInput').value);
+  if (moment) {   // the search box held a date and time: go to that moment instead of searching for the text
+    $('#timeMode').value = 'around';
+    $('#atTime').value = toLocalInput(moment);
+    $('#atTol').value = '0';
+    $('#searchInput').value = '';
+    showTimeInputs();
+    toast(`Showing events at ${formatTime(moment.toISOString())}.`, 'info');
+  }
+  syncUrl();
+  state.cursors = [null]; state.page = 0;
+  loadPage(); loadTimeline();
+}
+
+/* ---------- timeline ---------- */
+function showZoom() {
+  const f = readFilters();
+  const active = f.mode === 'custom' || f.mode === 'around';
+  $('#zoomInfo').hidden = !active;
+  if (active) {
+    const a = f.mode === 'around' ? new Date(new Date(f.at).getTime() - Number(f.tol) * 1000) : (f.from ? new Date(f.from) : null);
+    const b = f.mode === 'around' ? new Date(new Date(f.at).getTime() + Number(f.tol) * 1000) : (f.to ? new Date(f.to) : null);
+    $('#zoomText').textContent = `${a ? formatTime(a.toISOString()) : 'The start'}  to  ${b ? formatTime(b.toISOString()) : 'now'}`;
+  }
+}
+
+function zoomTo(start, endExclusive) {
+  $('#timeMode').value = 'custom';
+  $('#fromTime').value = toLocalInput(start);
+  $('#toTime').value = toLocalInput(new Date(endExclusive.getTime() - 1));
+  showTimeInputs();
+  startOver();
+}
+
+async function loadTimeline() {
+  showZoom();
+  try {
+    const f = readFilters();
+    const data = await api(`/api/events/summary?${typeParams(timeParams(new URLSearchParams(), f), f)}`);
+    state.logRecords = data.log && data.log.records;
+    const timeline = $('#eventTimeline');
+    if (!data.timeline.length || !data.sample_size) {
+      timeline.replaceChildren();
+      $('#timelineNote').textContent = 'No events in this period.'; $('#timelineTag').textContent = ''; $('#timelineStart').textContent = ''; $('#timelineEnd').textContent = '';
+      return;
+    }
+    const max = Math.max(1, ...data.timeline.map((b) => b.count));
+    const width = data.bucket_seconds;
+    const bars = data.timeline.map((bucket) => {
+      const startDate = new Date(bucket.time);
+      const label = `${formatTime(bucket.time)}, ${formatDuration(width)}: ${bucket.count} events. Select to zoom in.`;
+      const bar = h('button', { class: 'timeline-bar', type: 'button', title: label, 'aria-label': label, onClick: () => zoomTo(startDate, new Date(startDate.getTime() + width * 1000)) });
+      bar.style.height = `${Math.max(bucket.count ? 4 : 1, (bucket.count / max) * 100)}%`;
+      return bar;
+    });
+    timeline.replaceChildren(...bars);
+    $('#timelineNote').textContent = `Each bar is ${formatDuration(width)}. Click a bar to zoom in. ` +
+      (data.truncated ? `Shows the newest ${formatNumber(data.sample_limit)} events of this period.` : `${formatNumber(data.sample_size)} events.`);
+    $('#timelineTag').textContent = `PEAK ${formatNumber(max)}`;
+    $('#timelineStart').textContent = formatTime(data.range_start || data.oldest);
+    $('#timelineEnd').textContent = formatTime(data.range_end || data.newest);
+  } catch (error) { $('#timelineNote').textContent = 'The chart is unavailable right now.'; }
+}
+
+/* ---------- deep links: /events?record=ID or /events?alert=ID ---------- */
+async function openFromUrl(params) {
+  const alertId = params.get('alert');
+  const record = params.get('record');
+  try {
+    if (alertId) {
+      const data = await api(`/api/alert/${alertId}/event`);
+      if (data.event) {   // show the events around the alert, then the alert's own event
+        $('#timeMode').value = 'around'; $('#atTime').value = toLocalInput(parseTime(data.event.time) || new Date()); $('#atTol').value = '300';
+        showTimeInputs(); syncUrl(); history.replaceState(null, '', `${location.pathname}${location.search}`);
+        state.cursors = [null]; state.page = 0; loadPage(); loadTimeline();
+      }
+      EventDetail.open({ items: [{ id: data.alert.event_id, alert_id: alertId }], index: 0, load: () => api(`/api/alert/${alertId}/event`) });
+    } else if (record) {
+      EventDetail.open({ items: [{ record_id: record }], index: 0,
+        load: async (item) => { const d = await api(`/api/events/${item.record_id}`); return { event: d.event, source: 'live', alert: null }; } });
+    }
+  } catch (error) { toast(friendly(error), 'error'); }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const deepLink = new URLSearchParams(location.search);     // read before syncUrl() rewrites the address bar
+  const select = $('#typeFilter');
+  TYPE_OPTIONS.forEach((o) => select.append(h('option', { value: o.value }, o.label)));
+  renderColumnsMenu();
+  restoreFilters();
+  renderTable();
+  $('#filterForm').addEventListener('submit', (e) => { e.preventDefault(); startOver(); });
+  ['typeFilter', 'pageSize', 'atTime', 'atTol', 'fromTime', 'toTime'].forEach((id) => $(`#${id}`).addEventListener('change', startOver));
+  $('#timeMode').addEventListener('change', () => { showTimeInputs(); if (!['around', 'custom'].includes($('#timeMode').value) || $('#atTime').value || $('#fromTime').value) startOver(); });
+  $('#resetFilters').addEventListener('click', () => { $('#filterForm').reset(); showTimeInputs(); startOver(); });
+  $('#refreshEvents').addEventListener('click', startOver);
+  $('#zoomOut').addEventListener('click', () => { $('#timeMode').value = ''; showTimeInputs(); startOver(); });
+  $('#olderPage').addEventListener('click', goOlder);
+  $('#newerPage').addEventListener('click', goNewer);
+  $('#stopSearch').addEventListener('click', () => { state.stop = true; });
+  const columnsButton = $('#columnsButton'), columnsMenu = $('#columnsMenu');
+  columnsButton.addEventListener('click', () => { columnsMenu.hidden = !columnsMenu.hidden; columnsButton.setAttribute('aria-expanded', String(!columnsMenu.hidden)); });
+  document.addEventListener('click', (e) => { if (!columnsMenu.hidden && !columnsMenu.contains(e.target) && e.target !== columnsButton) { columnsMenu.hidden = true; columnsButton.setAttribute('aria-expanded', 'false'); } });
+  syncUrl();
+  loadPage(); loadTimeline();
+  openFromUrl(deepLink);
+});

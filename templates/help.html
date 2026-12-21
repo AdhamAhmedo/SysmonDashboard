@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Help · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="page-heading"><div><h1>Help</h1></div></section>
+<div class="help-layout">
+  <nav class="help-toc" aria-label="Help topics">
+    <a href="#start">Getting started</a>
+    <a href="#dashboard">Overview</a>
+    <a href="#events">Events</a>
+    <a href="#alerts">Alerts</a>
+    <a href="#settings">Configuration</a>
+    <a href="#reports">Export</a>
+    <a href="#faq">Questions and answers</a>
+    <a href="#glossary">Glossary</a>
+    <a href="#troubleshooting">Troubleshooting</a>
+    <a href="#about">About and privacy</a>
+  </nav>
+  <div class="help-body">
+    <section id="start" class="panel help-section"><h2>Getting started</h2>
+      <ul>
+        <li><strong>Sysmon</strong> is a free Microsoft tool that records what happens on Windows: programs that start, network connections, files, registry changes.</li>
+        <li>This dashboard <strong>reads</strong> those records, <strong>watches</strong> them with alert rules, and lets you <strong>choose</strong> what Sysmon records.</li>
+        <li>Nothing leaves your computer.</li>
+        <li>First time: open <a href="/settings#setup">Configuration</a>, follow the setup steps, then look at <a href="/events">Events</a>.</li>
+      </ul></section>
+    <section id="dashboard" class="panel help-section"><h2>Overview</h2>
+      <ul>
+        <li>Sysmon status, number of events in the log, alerts that need review, and the state of the background monitor.</li>
+        <li>“Activity by type” and “Latest activity” use the newest 5,000 events and say so.</li>
+        <li>A banner appears if something needs attention (Sysmon missing, no permission to read the log).</li>
+      </ul></section>
+    <section id="events" class="panel help-section"><h2>Events</h2>
+      <ul>
+        <li><strong>Search:</strong> finds events containing <em>all</em> your words, in any order. Use “quotes” for an exact phrase. The whole log is searched, newest first; <em>Stop</em> pauses it and keeps the results.</li>
+        <li><strong>Time:</strong> choose a recent period, <em>Around a moment</em> (one exact time with a tolerance), or a custom From/To. Pasting a timestamp into the search box works too.</li>
+        <li><strong>Timeline:</strong> click a bar to zoom in, down to single seconds.</li>
+        <li><strong>Columns:</strong> choose which columns to show (user, source, destination, …).</li>
+        <li><strong>Details panel:</strong> <em>Details</em> (what happened and every field, grouped), <em>Raw XML</em> (the log as Windows stored it), <em>Related</em> (the same process, its parent and children, or everything around that moment). Words you searched for are highlighted.</li>
+        <li><strong>Matched rule:</strong> if the Sysmon rule that recorded the event has a name, it is shown with a link to that rule in your configuration.</li>
+      </ul></section>
+    <section id="alerts" class="panel help-section"><h2>Alerts</h2>
+      <ul>
+        <li>An <strong>alert</strong> is created when a new event matches one of your <strong>rules</strong>. While the dashboard runs, the monitor checks every 30 seconds.</li>
+        <li>Click an alert to open its event. If Windows has already removed it from the log, the <strong>saved copy</strong> is shown.</li>
+        <li>Set a <strong>status</strong> (New, Reviewing, Resolved, Ignored) and write a <strong>note</strong>. <em>Save related events</em> keeps everything connected to the alert.</li>
+        <li><strong>Archive</strong> moves alerts out of the list without deleting them. <strong>Export</strong> saves them as CSV or JSON.</li>
+        <li><strong>Rules:</strong> build your own or start from the ready-made library (grouped by topic, with MITRE ATT&amp;CK references). Deleted rules are kept in <em>Library</em> and can be restored. Rules can be exported and imported as a file.</li>
+        <li>A rule can only fire if your Sysmon configuration records that event type.</li>
+        <li>Matching ignores upper/lower case. A condition on a field the event does not have never matches. In “one of” and “contains any of”, separate values with <code>;</code>; put a value in “quotes” to keep its spaces.</li>
+      </ul></section>
+    <section id="settings" class="panel help-section"><h2>Configuration</h2>
+      <ul>
+        <li>You edit a <strong>draft</strong>. Saving the draft does <em>not</em> change Sysmon; <em>Apply to Sysmon</em> does (administrator rights needed).</li>
+        <li>The <strong>summary</strong> table says what each event type records: everything, only matches, everything except matches, or nothing.</li>
+        <li><strong>Rule Builder:</strong> choose the event type, Include (record only matches) or Exclude (record everything except matches), then add conditions combined with AND or OR. Give the rule a <strong>name</strong>: it appears on every event it records.</li>
+        <li><strong>Schema version:</strong> must be one your Sysmon understands. <em>Match schema version</em> reads it from your Sysmon and fixes the draft.</li>
+        <li>A backup is made before each save (the newest 10 are kept). Compare, restore or delete them in <em>Backups</em>.</li>
+      </ul></section>
+    <section id="reports" class="panel help-section"><h2>Export</h2>
+      <ul>
+        <li>CSV or JSON, with a time range and event type if wanted.</li>
+        <li>By default: time, event ID, event type, record number, provider. No names, paths or commands.</li>
+        <li><em>Include detailed information</em> adds computer, program, summary and all fields. Review the file before sharing it.</li>
+      </ul></section>
+    <section id="faq" class="panel help-section"><h2>Questions and answers</h2>
+      <details><summary>Why did events disappear from the log?</summary><p>The Windows Sysmon log has a maximum size. When it is full, Windows overwrites the oldest events. Busy event types fill it quickly. Alerts keep a saved copy of their event, so those stay.</p></details>
+      <details><summary>Does the dashboard delete anything?</summary><p>No. Archiving moves alerts to an archive file, and deleted rules go to the Library. Only the buttons marked “permanently” delete for good.</p></details>
+      <details><summary>Why is my search not finding a value I can see?</summary><p>Search looks at the event’s data (fields, program, addresses, times). Text you see in a sentence like “started, launched by …” is built from the data and may not be in it. Search for the value itself. If the log was overwritten, the event may no longer exist.</p></details>
+      <details><summary>Why does the timeline only cover a few minutes?</summary><p>It shows the newest 5,000 events. On a busy computer that can be minutes. Zoom works inside the chosen period.</p></details>
+      <details><summary>Why does an alert show “saved copy”?</summary><p>The event is no longer in the Windows log, or the record number was reused. The copy was saved when the alert was created.</p></details>
+      <details><summary>What is the “Rule” in an event’s details?</summary><p>The name of the Sysmon rule (in your configuration) that caused the event to be recorded. Unnamed rules show “-”.</p></details>
+    </section>
+    <section id="glossary" class="panel help-section"><h2>Glossary</h2>
+      <dl>
+        <dt>Event</dt><dd>One recorded action, for example “a program started”.</dd>
+        <dt>Event ID</dt><dd>The number for the kind of event: 1 program started, 3 network connection, 11 file created, 22 DNS lookup.</dd>
+        <dt>Field</dt><dd>One piece of information in an event, such as <code>Image</code> (the program) or <code>DestinationPort</code>.</dd>
+        <dt>Rule (alert rule)</dt><dd>A description of something to look for.</dd>
+        <dt>Condition</dt><dd>One comparison in a rule: field, operator, value.</dd>
+        <dt>Alert</dt><dd>A notice that an event matched a rule. A reason to look, not proof of a problem.</dd>
+        <dt>Configuration</dt><dd>The XML file that tells Sysmon what to record.</dd>
+        <dt>Include / Exclude</dt><dd>Include records only matches. Exclude records everything except matches.</dd>
+        <dt>ProcessGuid</dt><dd>A unique ID for one running program. It links its events together.</dd>
+        <dt>Schema version</dt><dd>The version of the configuration format that your Sysmon understands.</dd>
+      </dl></section>
+    <section id="troubleshooting" class="panel help-section"><h2>Troubleshooting</h2>
+      <table class="help-table"><thead><tr><th>Problem</th><th>What to do</th></tr></thead><tbody>
+        <tr><td>“Windows blocked access to the Sysmon log”</td><td>Start the dashboard as administrator, or add your account to the <em>Event Log Readers</em> group.</td></tr>
+        <tr><td>Sysmon not installed</td><td>Follow the steps in Configuration → Sysmon status.</td></tr>
+        <tr><td>Sysmon rejects the configuration</td><td>Read the explanation shown. If it mentions the schema version, use <em>Match schema version</em>.</td></tr>
+        <tr><td>“Administrator rights are required”</td><td>Close the dashboard and start it again with <em>Run as administrator</em>.</td></tr>
+        <tr><td>The log is empty</td><td>Sysmon records only what the configuration allows, and only after it starts. Check the summary in Configuration.</td></tr>
+        <tr><td>Few alerts</td><td>The rule’s event type may not be recorded by your configuration. Use <em>Check past events</em> to test a rule.</td></tr>
+        <tr><td>Page cannot be reached</td><td>Keep the black window open. If port 5000 is busy, start with <code>--port 5001</code>.</td></tr>
+      </tbody></table></section>
+    <section id="about" class="panel help-section"><h2>About and privacy</h2>
+      <ul>
+        <li>Sysmon Dashboard {{ app_version }}. MIT licence. Not affiliated with Microsoft.</li>
+        <li>Runs only on this computer (127.0.0.1). No external requests, no analytics.</li>
+        <li>Your data lives in the <code>data</code>, <code>config</code> and <code>exports</code> folders (or the folder in <code>SYSMON_DASHBOARD_HOME</code>). These are excluded from Git, so the project can be shared without your logs or research.</li>
+        <li>Alerts keep a copy of their event. You can turn that off in Alerts → Options.</li>
+      </ul></section>
+  </div>
+</div>
+{% endblock %}

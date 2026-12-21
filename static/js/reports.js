@@ -1,0 +1,57 @@
+'use strict';
+
+function selectedFormat() { return $('input[name="format"]:checked').value; }
+
+function exportUrl() {
+  const params = new URLSearchParams({ format: selectedFormat(), limit: $('#exportLimit').value, details: String($('#exportDetails').checked) });
+  const type = $('#exportType').value;
+  if (type) { const [key, value] = type.split(':'); params.set(key, value); }
+  const from = localInputToIso($('#exportFrom').value);
+  const to = localInputToIso($('#exportTo').value, true);
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
+  if (!from && $('#exportRange').value) params.set('since_minutes', $('#exportRange').value);
+  return `/api/reports/export?${params}`;
+}
+
+function updatePrivacyNote() {
+  const note = $('#privacyNote');
+  const details = $('#exportDetails').checked;
+  note.className = `notice ${details ? 'notice-warning' : 'notice-info'}`;
+  note.textContent = details
+    ? 'This file will contain private details such as folder paths, usernames and command lines. Do not share it publicly without reviewing it.'
+    : 'This file will contain: time, event ID, event type, record number and provider. It does not contain computer names, usernames, file paths or command lines.';
+}
+
+async function download(event) {
+  event.preventDefault();
+  const button = $('#exportButton');
+  setBusy(button, true, 'Preparing…');
+  clear($('#exportProblem'));
+  const controller = new AbortController();
+  try {
+    // Ask first so that problems (for example Sysmon not installed) show a clear message instead of a broken file.
+    const response = await fetch(exportUrl(), { signal: controller.signal });
+    if (!response.ok) {
+      let message = 'The export failed.', kind = '';
+      try { const data = await response.json(); message = data.message || message; kind = data.kind || ''; } catch (error) { /* ignore */ }
+      $('#exportProblem').append(h('div', { class: 'notice notice-warning', role: 'alert' }, message, ' ', eventErrorHelp(kind)));
+      return;
+    }
+    controller.abort();            // headers are fine: let the browser download the file itself
+    window.location.assign(exportUrl());
+    toast('Your download is starting.', 'success');
+  } catch (error) {
+    if (error.name !== 'AbortError') toast('Cannot reach the dashboard. Is the program still running?', 'error');
+  } finally { setTimeout(() => setBusy(button, false), 800); }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const type = $('#exportType');
+  [...Object.entries(CATEGORY_LABELS).map(([v, l]) => [`category:${v}`, `Group: ${l}`]),
+   ...Object.entries(EVENT_NAMES).map(([id, n]) => [`event_id:${id}`, `${id} · ${n}`])]
+    .forEach(([value, label]) => type.append(h('option', { value }, label)));
+  $('#exportDetails').addEventListener('change', updatePrivacyNote);
+  $('#exportForm').addEventListener('submit', download);
+  updatePrivacyNote();
+});

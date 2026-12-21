@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Sysmon schemaversion="4.90">
+  <!--
+    Sysmon Dashboard - Balanced Monitoring (recommended starting point)
+
+    How to read this file:
+      onmatch="exclude" with no rules  = log EVERY event of that type
+      onmatch="exclude" with rules     = log everything EXCEPT events matching the rules
+      onmatch="include" with rules     = log ONLY events matching the rules
+      onmatch="include" with no rules  = log NOTHING (the event type is turned off)
+
+    Goal: record the activity that is useful for learning and investigation
+    (programs starting, new executables and scripts, startup persistence, network
+    and DNS) without drowning you in thousands of routine events.
+
+    Names: filters that have a name="..." attribute put that name in the RuleName field of every event they record,
+    so the Events page can show which rule recorded an event.
+  -->
+
+  <!-- Hash executables with SHA-256 only (fast, and enough to look files up online). -->
+  <HashAlgorithms>sha256</HashAlgorithms>
+
+  <EventFiltering>
+
+    <!-- Event 1: a program starts. Logged for every program. -->
+    <RuleGroup name="Process creation" groupRelation="or">
+      <ProcessCreate onmatch="exclude"/>
+    </RuleGroup>
+
+    <!-- Event 3: network connection. Everything except traffic that stays on this computer. -->
+    <RuleGroup name="Network connections" groupRelation="or">
+      <NetworkConnect onmatch="exclude">
+        <DestinationIp condition="is">127.0.0.1</DestinationIp>
+        <DestinationIp condition="is">::1</DestinationIp>
+        <DestinationIp condition="begin with">fe80:</DestinationIp>
+      </NetworkConnect>
+    </RuleGroup>
+
+    <!-- Event 22: DNS lookups, without the most common Microsoft background noise. -->
+    <RuleGroup name="DNS queries" groupRelation="or">
+      <DnsQuery onmatch="exclude">
+        <QueryName condition="end with">.microsoft.com</QueryName>
+        <QueryName condition="end with">.windowsupdate.com</QueryName>
+        <QueryName condition="end with">.msftconnecttest.com</QueryName>
+        <QueryName condition="end with">.msftncsi.com</QueryName>
+      </DnsQuery>
+    </RuleGroup>
+
+    <!-- Event 11: new files. Only executables and scripts, startup-folder files, and anything created on the Desktop
+         (handy for testing: create a file on your Desktop and look for Event 11). -->
+    <RuleGroup name="New files" groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename name="Executable or script created" condition="end with">.exe</TargetFilename>
+        <TargetFilename name="Executable or script created" condition="end with">.scr</TargetFilename>
+        <TargetFilename name="Executable or script created" condition="end with">.ps1</TargetFilename>
+        <TargetFilename name="Executable or script created" condition="end with">.bat</TargetFilename>
+        <TargetFilename name="Executable or script created" condition="end with">.cmd</TargetFilename>
+        <TargetFilename name="Executable or script created" condition="end with">.vbs</TargetFilename>
+        <TargetFilename name="Executable or script created" condition="end with">.hta</TargetFilename>
+        <TargetFilename name="File in Startup folder" condition="contains">\Start Menu\Programs\Startup\</TargetFilename>
+        <TargetFilename name="File created on Desktop" condition="contains">\Desktop\</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+
+    <!-- Event 26: deleted files, only for the Desktop and Downloads folders. -->
+    <RuleGroup name="Deleted files" groupRelation="or">
+      <FileDeleteDetected onmatch="include">
+        <TargetFilename name="File deleted from Desktop" condition="contains">\Desktop\</TargetFilename>
+        <TargetFilename name="File deleted from Downloads" condition="contains">\Downloads\</TargetFilename>
+      </FileDeleteDetected>
+    </RuleGroup>
+
+    <!-- Events 12-14: registry changes, only in places programs use to start automatically. -->
+    <RuleGroup name="Startup registry keys" groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <TargetObject name="Autorun registry key" condition="contains">\CurrentVersion\Run</TargetObject>
+        <TargetObject name="Image File Execution Options key" condition="contains">\Image File Execution Options\</TargetObject>
+        <TargetObject name="Winlogon registry key" condition="contains">\Windows NT\CurrentVersion\Winlogon</TargetObject>
+      </RegistryEvent>
+    </RuleGroup>
+
+    <!-- Event 6: drivers, except those signed by Microsoft. -->
+    <RuleGroup name="Drivers" groupRelation="or">
+      <DriverLoad onmatch="exclude">
+        <Signature condition="contains">Microsoft</Signature>
+      </DriverLoad>
+    </RuleGroup>
+
+    <!-- Event 10: only programs that open lsass.exe (where Windows keeps password material). -->
+    <RuleGroup name="Access to lsass" groupRelation="or">
+      <ProcessAccess onmatch="include">
+        <TargetImage name="Access to lsass.exe" condition="end with">\lsass.exe</TargetImage>
+      </ProcessAccess>
+    </RuleGroup>
+
+    <!-- Rare but interesting events: logged every time they happen. -->
+    <RuleGroup name="Rare and suspicious activity" groupRelation="or">
+      <CreateRemoteThread onmatch="exclude"/>
+      <RawAccessRead onmatch="exclude"/>
+      <ProcessTampering onmatch="exclude"/>
+      <WmiEvent onmatch="exclude"/>
+    </RuleGroup>
+
+    <!-- Turned OFF on purpose (include with no rules = log nothing).
+         Turn on with narrow rules only: they produce a lot of data, or use disk space, or record private data. -->
+    <RuleGroup name="Turned off" groupRelation="or">
+      <ProcessTerminate onmatch="include"/>
+      <FileCreateTime onmatch="include"/>
+      <ImageLoad onmatch="include"/>
+      <FileCreateStreamHash onmatch="include"/>
+      <PipeEvent onmatch="include"/>
+      <FileDelete onmatch="include"/>
+      <FileExecutableDetected onmatch="include"/>
+      <!-- Clipboard capture can save copied passwords to disk. Leave it off unless you need it. -->
+      <ClipboardChange onmatch="include"/>
+    </RuleGroup>
+
+  </EventFiltering>
+</Sysmon>

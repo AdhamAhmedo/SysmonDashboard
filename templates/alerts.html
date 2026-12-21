@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Alerts · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><h1>Alerts</h1></div>
+  <div class="heading-actions">
+    <div class="menu-wrap">
+      <button class="button button-secondary" id="checkButton" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="checkMenu">Check past events ▾</button>
+      <div class="menu-popover" id="checkMenu" hidden>
+        <button class="menu-item" type="button" data-scan="500">Latest 500 events</button>
+        <button class="menu-item" type="button" data-scan="5000">Latest 5,000 events</button>
+        <button class="menu-item" type="button" data-scan="20000">Latest 20,000 events</button>
+        <button class="menu-item" type="button" data-scan="50000">Latest 50,000 events</button>
+      </div>
+    </div>
+    <button class="button button-primary" id="newRule" type="button">+ New rule</button>
+    <div class="menu-wrap">
+      <button class="menu-button" id="moreButton" type="button" aria-label="More actions" aria-haspopup="true" aria-expanded="false" aria-controls="moreMenu">⋯</button>
+      <div class="menu-popover" id="moreMenu" hidden>
+        <small>Alerts</small>
+        <a href="/api/alerts/export?format=csv&archive=true">Export alerts (CSV)</a>
+        <a href="/api/alerts/export?format=json&archive=true">Export alerts (JSON)</a>
+        <button class="menu-item" type="button" id="deleteArchive">Delete the archive permanently…</button>
+        <hr><small>Rules</small>
+        <a href="/api/alerts/rules/export">Export rules</a>
+        <label class="menu-item file-item">Import rules…<input id="importRules" type="file" accept=".json,application/json"></label>
+        <hr>
+        <label class="menu-check"><input type="checkbox" id="keepCopy"> Save a copy of the event with each alert</label>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="notice notice-info" id="monitorStatus" role="status">Checking the background monitor…</div>
+
+<div class="tabs page-tabs" role="tablist" aria-label="Alerts sections">
+  <button class="tab active" role="tab" type="button" id="tab-alerts" data-panel="alerts" aria-selected="true">Alerts <span class="count" id="countAlerts"></span></button>
+  <button class="tab" role="tab" type="button" id="tab-rules" data-panel="rules" aria-selected="false">Rules <span class="count" id="countRules"></span></button>
+  <button class="tab" role="tab" type="button" id="tab-library" data-panel="library" aria-selected="false">Library <span class="count" id="countLibrary"></span></button>
+</div>
+
+<section class="panel" id="panel-alerts" role="tabpanel" aria-labelledby="tab-alerts">
+  <div class="filter-toolbar tight">
+    <label class="sr-only" for="severityFilter">Severity</label>
+    <select class="select-control" id="severityFilter"><option value="">All severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+    <label class="sr-only" for="statusFilter">Status</label>
+    <select class="select-control" id="statusFilter"><option value="">All statuses</option><option value="new">New</option><option value="reviewing">Reviewing</option><option value="resolved">Resolved</option><option value="ignored">Ignored</option></select>
+    <label class="menu-check inline-check"><input type="checkbox" id="showArchive"> Show archive</label>
+    <span class="toolbar-spacer"></span>
+    <span id="bulkBar" class="bulk-bar" hidden>
+      <span id="bulkCount"></span>
+      <button class="button button-secondary button-small" type="button" data-bulk="reviewing">Reviewing</button>
+      <button class="button button-secondary button-small" type="button" data-bulk="resolved">Resolved</button>
+      <button class="button button-secondary button-small" type="button" data-bulk="ignored">Ignored</button>
+      <button class="button button-danger button-small" type="button" id="bulkDelete">Delete</button>
+    </span>
+    <button class="button button-secondary button-small" id="archiveAll" type="button">Archive all</button>
+  </div>
+  <div class="result-line"><span id="historySummary" role="status">Loading…</span></div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Alerts table">
+    <table><caption class="sr-only">Alerts, newest event first</caption>
+      <thead><tr><th scope="col"><input type="checkbox" id="selectAll" aria-label="Select all alerts"></th><th scope="col">EVENT TIME</th><th scope="col">SEVERITY</th><th scope="col">STATUS</th><th scope="col">RULE</th><th scope="col">WHAT HAPPENED</th></tr></thead>
+      <tbody id="historyRows"><tr><td colspan="6" class="empty-cell">Loading…</td></tr></tbody></table>
+  </div>
+</section>
+
+<div id="panel-rules" role="tabpanel" aria-labelledby="tab-rules" hidden>
+  <div class="alerts-layout single">
+    <section class="panel">
+      <div class="panel-heading"><div><h2>Your rules</h2><p class="muted" id="rulesSummary"></p></div>
+        <button class="button button-secondary" id="addFromTemplate" type="button">Rule library…</button></div>
+      <div class="rules-list" id="rulesList"></div>
+    </section>
+    <section class="panel" id="editorPanel" hidden>
+      <div class="panel-heading"><div><h2 id="editorTitle">New rule</h2></div></div>
+      <form id="ruleForm" novalidate>
+        <label class="field-label" for="ruleName">Name</label>
+        <input class="text-control" id="ruleName" maxlength="100" placeholder="For example: PowerShell started from Word" required>
+        <div class="two-fields">
+          <div><label class="field-label" for="ruleSeverity">Severity <span id="sevHelp"></span></label>
+            <select class="select-control full-width" id="ruleSeverity"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="critical">Critical</option></select></div>
+          <div><label class="field-label" for="ruleMatch">Match when <span id="matchHelp"></span></label>
+            <select class="select-control full-width" id="ruleMatch"><option value="all">ALL conditions match</option><option value="any">ANY condition matches</option></select></div>
+        </div>
+        <label class="field-label" for="ruleDescription">Notes</label>
+        <input class="text-control" id="ruleDescription" maxlength="300" placeholder="Optional">
+        <label class="field-label" for="scopeSelect">Event types <span id="scopeHelp"></span></label>
+        <div class="scope-row">
+          <select class="select-control" id="scopeSelect"><option value="">Add an event type…</option></select>
+          <div class="chip-list" id="scopeChips" aria-live="polite"></div>
+        </div>
+        <div class="condition-heading"><span class="field-label inline">Conditions <span id="conditionHelp"></span></span><button class="button button-secondary button-small" id="addCondition" type="button">+ Add condition</button></div>
+        <div class="conditions-list" id="conditionsList"></div>
+        <datalist id="fieldSuggestions"></datalist>
+        <div id="ruleError" class="notice notice-error" role="alert" hidden></div>
+        <div class="editor-actions">
+          <button class="button button-secondary" id="cancelRule" type="button">Cancel</button>
+          <button class="button button-primary" type="submit">Save rule</button>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+
+<section class="panel" id="panel-library" role="tabpanel" aria-labelledby="tab-library" hidden>
+  <div class="panel-heading"><div><h2>Library</h2><p class="muted">Rules you deleted stay here. Restore any of them.</p></div></div>
+  <div class="rules-list" id="libraryList"></div>
+</section>
+{% include "partials/event_drawer.html" %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/event_detail.js') }}"></script><script src="{{ url_for('static', filename='js/alerts.js') }}"></script>{% endblock %}

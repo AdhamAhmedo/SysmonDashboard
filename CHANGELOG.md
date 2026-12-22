@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.4.2 - 2026-12-23
+## 2.4.3 - 2026-12-23
 
 Added a Settings page. The update options now live there, and going back to an older version is explained in plain words.
 

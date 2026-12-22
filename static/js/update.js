@@ -1,10 +1,11 @@
-/* Sysmon Dashboard - updates: header badge, update panel (all pages) and the Updates box on the Configuration page. */
+/* Sysmon Dashboard - updates: header badge, update panel (all pages) and the Updates and Go back sections on the Settings page. */
 'use strict';
 
 (function () {
   const badge = $('#updateBadge');
   const panel = $('#updatePanel');
   const box = $('#updatesBody');
+  const goBackBox = $('#goBackBody');
   if (!badge || !panel) return;
 
   let state = null;
@@ -79,9 +80,10 @@
     renderBox();
   }
 
-  /* ---------- the Updates box on the Configuration page ---------- */
+  /* ---------- the Updates and Go back sections on the Settings page ---------- */
   function renderBox() {
-    if (!box || !state) return;
+    if (!state) return;
+    if (!box) { renderGoBack(); return; }
     const s = state;
     const checked = h('input', { type: 'checkbox', id: 'updateEnabled', checked: s.enabled, onChange: (e) => toggle(e.target) });
     const status = s.checking ? 'Checking…' : (s.last_message ? `${s.last_message}${s.last_check_at ? ` (${relativeTime(s.last_check_at)})` : ''}` : 'Not checked yet.');
@@ -94,17 +96,25 @@
       h('p', { class: 'muted', id: 'updateStatus', role: 'status' }, status),
     ];
     if (s.available || s.pending) rows.push(h('button', { class: 'button button-primary button-block', id: 'updateOpen', type: 'button', onClick: () => openPanel(true) }, s.pending ? 'Restart to finish' : `Version ${s.available.version} is available`));
-    rows.push(h('h3', null, 'Previous version'));
+    clear(box).append(...rows);
+    renderGoBack();
+  }
+
+  function renderGoBack() {
+    if (!goBackBox) return;
+    const s = state;
+    const rows = [];
     if (s.previous) {
-      rows.push(h('p', { class: 'update-line' }, h('span', { class: 'muted' }, 'Saved'), h('strong', { id: 'updatePrevious' }, s.previous.version)),
-        h('button', { class: 'button button-secondary button-block', id: 'updateRollback', type: 'button', disabled: !!s.pending || (s.install && s.install.running), onClick: () => goBack(s.previous.version) }, `Go back to ${s.previous.version}`));
+      rows.push(h('p', { class: 'update-line' }, h('span', { class: 'muted' }, 'Previous version'), h('strong', { id: 'updatePrevious' }, s.previous.version)),
+        h('button', { class: 'button button-secondary', id: 'updateRollback', type: 'button', disabled: !!s.pending || (s.install && s.install.running), onClick: () => goBack(s.previous.version) }, `Go back to ${s.previous.version}`));
     } else {
-      rows.push(h('p', { class: 'muted', id: 'updatePrevious' }, 'None saved yet.'));
+      rows.push(h('p', { class: 'muted', id: 'updatePrevious' }, 'No previous version is saved yet. It is saved when an update is installed.'));
     }
     if (s.history && s.history.length) {
-      rows.push(h('details', { class: 'applied-details', id: 'updateHistory' }, h('summary', null, `History (${s.history.length})`), h('ul', { class: 'plain-list update-history' }, s.history.map(historyLine))));
+      rows.push(h('details', { class: 'applied-details', id: 'updateHistory' }, h('summary', null, `Update history (${s.history.length})`), h('ul', { class: 'plain-list update-history' }, s.history.map(historyLine))));
     }
-    clear(box).append(...rows);
+    clear(goBackBox).append(...rows);
+
   }
 
   /* ---------- actions ---------- */

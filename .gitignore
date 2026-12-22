@@ -5,7 +5,6 @@ __pycache__/
 instance/
 *.tmp
 
-
 data/*
 !data/.gitkeep
 exports/*
@@ -17,3 +16,4 @@ config/applied/*
 !config/applied/.gitkeep
 config/backups/*
 !config/backups/.gitkeep
+

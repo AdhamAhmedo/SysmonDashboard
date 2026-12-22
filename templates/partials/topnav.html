@@ -7,6 +7,7 @@
     <a href="{{ url_for('alerts.alerts_page') }}" class="{% if active_page == 'alerts' %}active{% endif %}" {% if active_page == 'alerts' %}aria-current="page"{% endif %}>Alerts</a>
     <a href="{{ url_for('settings.settings_page') }}" class="{% if active_page == 'settings' %}active{% endif %}" {% if active_page == 'settings' %}aria-current="page"{% endif %}>Configuration</a>
     <a href="{{ url_for('reports.reports_page') }}" class="{% if active_page == 'reports' %}active{% endif %}" {% if active_page == 'reports' %}aria-current="page"{% endif %}>Export</a>
+    <a href="{{ url_for('preferences.preferences_page') }}" class="{% if active_page == 'preferences' %}active{% endif %}" {% if active_page == 'preferences' %}aria-current="page"{% endif %}>Settings</a>
   </nav>
   <div class="nav-actions">
     <div class="update-wrap">

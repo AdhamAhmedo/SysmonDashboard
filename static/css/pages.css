@@ -333,3 +333,9 @@ a.dashboard-alert-row:hover { background: rgba(75,145,255,.08); }
 .update-history { margin: 8px 0 0; font-size: 12px; line-height: 1.6; }
 #updates .button-row { margin-top: 10px; }
 #updates .muted#updateStatus { margin: 8px 0 12px; }
+
+/* Settings page */
+.preferences-grid { display: grid; gap: 17px; max-width: 760px; }
+.go-back-details > summary { cursor: pointer; font-weight: 700; font-size: 15px; }
+.go-back-body { margin-top: 12px; font-size: 14px; line-height: 1.6; }
+.go-back-body .update-line { margin-top: 12px; }

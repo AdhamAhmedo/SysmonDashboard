@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Settings · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="page-heading"><div><h1>Settings</h1></div></section>
+
+<div class="preferences-grid">
+  <section class="panel" id="updates">
+    <div class="panel-heading"><div><h2>Updates</h2><p class="muted">Check for a newer version and install it from here.</p></div></div>
+    <div id="updatesBody"><p class="muted">Loading…</p></div>
+  </section>
+
+  <section class="panel" id="go-back">
+    <details class="go-back-details" id="goBackDetails">
+      <summary>Something wrong after an update?</summary>
+      <div class="go-back-body">
+        <p>If the dashboard shows errors or behaves differently since the last update, you can return to the version you used before.</p>
+        <ul class="plain-list">
+          <li>Your alerts, rules, configuration and exports are not changed.</li>
+          <li>The dashboard restarts to finish.</li>
+          <li>The previous version is saved when an update is installed.</li>
+        </ul>
+        <div id="goBackBody"><p class="muted">Loading…</p></div>
+      </div>
+    </details>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}{% endblock %}

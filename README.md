@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 2.4.0" src="https://img.shields.io/badge/version-2.4.0-2f75e8">
+  <img alt="Version 2.5.0" src="https://img.shields.io/badge/version-2.5.0-2f75e8">
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green">
@@ -29,6 +29,7 @@ Sysmon writes a detailed diary of what happens on Windows: programs that start, 
 | **Events** | Search the whole log, filter by type and time, zoom a timeline, open any event for the details, raw XML and related events. |
 | **Alerts** | Rules that watch for things you care about, with about 50 ready-made rules (MITRE ATT&CK references), status and notes. |
 | **Configuration** | Edit, validate, back up and apply the Sysmon configuration. Build rules without writing XML. |
+| **Settings** | Options of the dashboard itself: update check, install updates, go back to the previous version. |
 | **Export** | CSV or JSON. No personal details unless you tick the box. |
 
 It is made for people learning Windows monitoring, students, IT support, SOC analysts, and anyone curious about what their own computer is doing.
@@ -135,12 +136,12 @@ The Configuration page shows this command with your real path in a copy box. Lat
 
 ### Updating the dashboard
 
-**Automatic update (version 2.4.0 and newer).** The update check is **off by default**. To use it, open **Configuration**, find the **Updates** box and turn on **Check for updates**. When a newer version exists, an **Update** badge appears in the header. Click it to read the release notes, then click **Download and install**.
+**Automatic update.** The update check is **off by default**. To use it, open **Settings** and turn on **Check for updates**. When a newer version exists, an **Update** badge appears in the header. Click it to read the release notes, then click **Download and install**.
 
 The dashboard downloads the release from GitHub (HTTPS only), checks its SHA256 checksum, unpacks it into a temporary folder, installs new requirements if there are any, and starts the new copy once as a test. Only then does it ask for a restart. If you started the dashboard with `start.bat`, **Restart now** restarts it. Otherwise close the dashboard and start it again. The new files are put in place at that start.
 
 * **If something fails**, the old version stays and the message says why.
-* **Go back:** the Updates box shows the previous version. **Go back to X** restores exactly those files after a confirmation, and restarts. Going back does not undo requirements that were installed.
+* **Go back:** if something is wrong after an update, open **Settings** and the section **Something wrong after an update?**. **Go back to X** restores the previous version after a confirmation, and restarts. Going back does not undo requirements that were installed.
 * **Your data is not touched:** `data/`, `config/SysmonDashboard.xml`, `config/backups/`, `config/applied/` and `exports/`. A copy of the previous program files is kept in `data/previous_version/`.
 * **`start.bat` and `Create Desktop Shortcut.bat` are never replaced** by an update. If a release changes one of them, the update panel says so. Copy the new file from the release page by hand.
 * Version 2.3.2 and older cannot update themselves. Install 2.4.0 once by hand; later versions can be installed from the dashboard.
@@ -259,7 +260,7 @@ CSV or JSON, with a time range and event type if wanted. By default only time, e
 * The server listens on **127.0.0.1 only**. It is not reachable from other computers.
 * Requests whose `Host` is not localhost are refused, and cross-site write requests are refused. This protects against web pages trying to reach the dashboard through your browser.
 * A strict **Content-Security-Policy** forbids external scripts and styles. Out of the box the dashboard makes **no external network requests**: no CDNs, no web fonts, no analytics.
-* **Update check (off by default).** If you turn it on in Configuration, the server (not your browser) sends a request to `api.github.com` once a day and when you press **Check now**. GitHub can see your IP address. Nothing about your events, rules or computer is sent. Installing an update downloads files from `github.com` over HTTPS and checks their SHA256 checksum. A checksum from the same release shows that the download is complete, not who made it. If an update changes `requirements.txt`, pip also contacts the Python package index.
+* **Update check (off by default).** If you turn it on in Settings, the server (not your browser) sends a request to `api.github.com` once a day and when you press **Check now**. GitHub can see your IP address. Nothing about your events, rules or computer is sent. Installing an update downloads files from `github.com` over HTTPS and checks their SHA256 checksum. A checksum from the same release shows that the download is complete, not who made it. If an update changes `requirements.txt`, pip also contacts the Python package index.
 * Configuration XML is parsed with `DOCTYPE` and entity declarations refused. Backup and template names are checked against path traversal. Commands run without a shell, and only against files named `Sysmon.exe` or `Sysmon64.exe` on a local path.
 * Private event details are not logged by the application. Alerts keep a copy of their event on your computer (you can turn this off in Alerts, ⋯ menu). Exports exclude personal details by default.
 * Your data lives in `data/`, `config/SysmonDashboard.xml` and `config/backups/` (or in the folder named by `SYSMON_DASHBOARD_HOME`). All of it is excluded from Git.

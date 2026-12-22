@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-PAGES = ["/", "/events", "/alerts", "/reports", "/settings", "/help"]
+PAGES = ["/", "/events", "/alerts", "/reports", "/settings", "/preferences", "/help"]
 FILES = ["/static/css/layout.css", "/static/js/app.js", "/static/js/update.js", "/static/img/icon.svg", "/static/img/favicon.ico", "/static/img/icon-256.png", "/static/img/icon-512.png"]
 
 

@@ -15,6 +15,7 @@ from werkzeug.exceptions import HTTPException
 from routes.alerts import alerts_bp
 from routes.dashboard import dashboard_bp
 from routes.events import events_bp
+from routes.preferences import preferences_bp
 from routes.reports import reports_bp
 from routes.settings import settings_bp
 from routes.updates import updates_bp
@@ -36,7 +37,7 @@ def create_app(test_config=None):
     if test_config:
         app.config.update(test_config)
     init_security(app)
-    for blueprint in (dashboard_bp, events_bp, alerts_bp, reports_bp, settings_bp, updates_bp):
+    for blueprint in (dashboard_bp, events_bp, alerts_bp, reports_bp, settings_bp, preferences_bp, updates_bp):
         app.register_blueprint(blueprint)
 
     @app.context_processor

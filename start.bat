@@ -58,7 +58,17 @@ if errorlevel 1 (
 )
 
 :run
+set "SYSMON_DASHBOARD_LAUNCHER=start.bat"
 ".venv\Scripts\python.exe" app.py %*
+rem Exit code 75 = the dashboard asks for a restart (after an update or going back to the previous version).
+if errorlevel 75 if not errorlevel 76 goto :restart
 echo.
 echo Sysmon Dashboard has stopped.
 pause
+exit /b
+
+:restart
+echo.
+echo Restarting Sysmon Dashboard...
+set "SYSMON_DASHBOARD_RESTARTED=1"
+goto :run

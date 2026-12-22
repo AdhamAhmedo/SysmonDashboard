@@ -9,6 +9,10 @@
     <a href="{{ url_for('reports.reports_page') }}" class="{% if active_page == 'reports' %}active{% endif %}" {% if active_page == 'reports' %}aria-current="page"{% endif %}>Export</a>
   </nav>
   <div class="nav-actions">
+    <div class="update-wrap">
+      <button class="update-badge" id="updateBadge" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="updatePanel">Update</button>
+      <div class="update-panel" id="updatePanel" role="dialog" aria-label="Update" hidden></div>
+    </div>
     <div class="top-status" title="Sysmon status"><span class="status-dot" id="globalStatusDot"></span><span id="globalStatusText" role="status">Checking…</span></div>
     <div class="menu-wrap">
       <button class="menu-button" id="helpButton" type="button" aria-label="Help and about" aria-haspopup="true" aria-expanded="false" aria-controls="helpMenu">⋯</button>

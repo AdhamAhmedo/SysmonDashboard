@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 2.3.2" src="https://img.shields.io/badge/version-2.3.2-2f75e8">
+  <img alt="Version 2.4.0" src="https://img.shields.io/badge/version-2.4.0-2f75e8">
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green">
@@ -135,7 +135,17 @@ The Configuration page shows this command with your real path in a copy box. Lat
 
 ### Updating the dashboard
 
-Download the new version and unzip it into a new folder. To keep your alerts and your draft, copy these from the old folder into the new one: the `data` folder, and from `config` the file `SysmonDashboard.xml` and the `backups` and `applied` folders. Start the new `start.bat`.
+**Automatic update (version 2.4.0 and newer).** The update check is **off by default**. To use it, open **Configuration**, find the **Updates** box and turn on **Check for updates**. When a newer version exists, an **Update** badge appears in the header. Click it to read the release notes, then click **Download and install**.
+
+The dashboard downloads the release from GitHub (HTTPS only), checks its SHA256 checksum, unpacks it into a temporary folder, installs new requirements if there are any, and starts the new copy once as a test. Only then does it ask for a restart. If you started the dashboard with `start.bat`, **Restart now** restarts it. Otherwise close the dashboard and start it again. The new files are put in place at that start.
+
+* **If something fails**, the old version stays and the message says why.
+* **Go back:** the Updates box shows the previous version. **Go back to X** restores exactly those files after a confirmation, and restarts. Going back does not undo requirements that were installed.
+* **Your data is not touched:** `data/`, `config/SysmonDashboard.xml`, `config/backups/`, `config/applied/` and `exports/`. A copy of the previous program files is kept in `data/previous_version/`.
+* **`start.bat` and `Create Desktop Shortcut.bat` are never replaced** by an update. If a release changes one of them, the update panel says so. Copy the new file from the release page by hand.
+* Version 2.3.2 and older cannot update themselves. Install 2.4.0 once by hand; later versions can be installed from the dashboard.
+
+**By hand.** Download the new version and unzip it into a new folder. To keep your alerts and your draft, copy these from the old folder into the new one: the `data` folder, and from `config` the file `SysmonDashboard.xml` and the `backups` and `applied` folders. Start the new `start.bat`.
 
 </details>
 
@@ -248,7 +258,8 @@ CSV or JSON, with a time range and event type if wanted. By default only time, e
 
 * The server listens on **127.0.0.1 only**. It is not reachable from other computers.
 * Requests whose `Host` is not localhost are refused, and cross-site write requests are refused. This protects against web pages trying to reach the dashboard through your browser.
-* A strict **Content-Security-Policy** forbids external scripts and styles. The dashboard makes **no external network requests**: no CDNs, no web fonts, no analytics.
+* A strict **Content-Security-Policy** forbids external scripts and styles. Out of the box the dashboard makes **no external network requests**: no CDNs, no web fonts, no analytics.
+* **Update check (off by default).** If you turn it on in Configuration, the server (not your browser) sends a request to `api.github.com` once a day and when you press **Check now**. GitHub can see your IP address. Nothing about your events, rules or computer is sent. Installing an update downloads files from `github.com` over HTTPS and checks their SHA256 checksum. A checksum from the same release shows that the download is complete, not who made it. If an update changes `requirements.txt`, pip also contacts the Python package index.
 * Configuration XML is parsed with `DOCTYPE` and entity declarations refused. Backup and template names are checked against path traversal. Commands run without a shell, and only against files named `Sysmon.exe` or `Sysmon64.exe` on a local path.
 * Private event details are not logged by the application. Alerts keep a copy of their event on your computer (you can turn this off in Alerts, ⋯ menu). Exports exclude personal details by default.
 * Your data lives in `data/`, `config/SysmonDashboard.xml` and `config/backups/` (or in the folder named by `SYSMON_DASHBOARD_HOME`). All of it is excluded from Git.
@@ -289,6 +300,8 @@ The Sysmon element and field knowledge is in `services/sysmon_schema.py`. If a n
 * The dashboard cannot stop Windows from overwriting the oldest events in the Sysmon log. It keeps copies of alerted events instead.
 * The alert monitor runs only while the dashboard is running. It is not a Windows service.
 * Windows localises some tool output. Detection uses numeric codes where possible, but non-English systems are less tested.
+* Automatic updates need a release published on GitHub. Version 2.3.2 and older cannot update themselves.
+* Not yet verified on Windows: `start.bat` (administrator prompt, first-run setup, restart after an update), `Create Desktop Shortcut.bat`, and the exact output of `Sysmon64.exe -c`.
 * Dark theme only.
 
 </details>
@@ -300,14 +313,16 @@ The Sysmon element and field knowledge is in `services/sysmon_schema.py`. If a n
 
 ```text
 app.py                      start-up and Flask app factory
-start.bat                   Windows launcher (double-click)
+start.bat                   Windows launcher (double-click); restarts the dashboard after an update
 Create Desktop Shortcut.bat puts a shortcut with the icon on your desktop
 version.py                  the one place the version number lives
 requirements.txt            the one requirement: Flask
 routes/                     HTTP endpoints (one file per page)
 services/                   events, alerts and the rule library, configuration, export, Sysmon
   sysmon_schema.py          Sysmon event types, fields and conditions
-utils/                      paths, validation, security headers, time parsing
+  update_service.py         update check, download, checks, rollback
+utils/                      paths, validation, security headers, time parsing, update apply step
+.github/                    release workflow (builds the ZIP and publishes a GitHub Release)
 templates/  static/         the web interface (css, js, img; no external resources)
 config/examples/            Balanced, Minimal and High-volume Sysmon configurations
 docs/screenshots/           the pictures in this README
@@ -315,6 +330,10 @@ data/  exports/             your data (created on use, never committed)
 ```
 
 </details>
+
+## Changes
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License and credits
 

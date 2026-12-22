@@ -35,3 +35,16 @@
   .top-status span:last-child { display: none; }
   .page-content { padding: 20px 14px 44px; }
 }
+
+/* Update badge and panel (header) */
+.update-wrap { position: relative; }
+.update-badge { padding: 6px 12px; border: 1px solid rgba(55,201,145,.45); border-radius: 999px; color: #8fe0bd; background: rgba(55,201,145,.1); font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.update-badge:hover, .update-badge[aria-expanded="true"] { background: rgba(55,201,145,.2); }
+.update-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 80; width: 420px; max-width: calc(100vw - 24px); padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: #0f1b2c; box-shadow: 0 18px 50px rgba(0,0,0,.55); }
+.update-panel h2 { margin: 0 0 6px; font-size: 16px; }
+.update-notes { max-height: 240px; margin: 10px 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--border-soft); border-radius: 8px; color: #c4d2e4; background: #0b1424; font: 12px/1.6 inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.update-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+@media (max-width: 960px) {
+  .update-wrap { position: static; }
+  .update-panel { right: 12px; left: 12px; width: auto; max-width: none; top: 64px; position: fixed; }
+}

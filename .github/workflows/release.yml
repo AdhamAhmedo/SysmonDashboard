@@ -1,0 +1,73 @@
+name: Release
+
+# Runs when a tag such as v2.4.1 is pushed. A tag such as v2.4.1-pre makes a pre-release for testing.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-pre"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the ZIP and the checksum file
+        run: python .github/scripts/build_release.py "${GITHUB_REF_NAME}" dist
+      - name: Read the release notes from CHANGELOG.md
+        run: python .github/scripts/release_notes.py "${GITHUB_REF_NAME}" > dist/release_notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
+
+  smoke-test:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: dist
+      - name: Unpack the release ZIP and install the requirements
+        shell: pwsh
+        run: |
+          Expand-Archive -Path (Get-ChildItem dist/*_public.zip).FullName -DestinationPath unpacked
+          python -m pip install -r unpacked/SysmonDashboard/requirements.txt
+      - name: Smoke test
+        run: python .github/scripts/smoke_test.py unpacked/SysmonDashboard
+
+  publish:
+    needs: [build, smoke-test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: dist
+      - name: Create the GitHub Release (or fill one that was created in the web page)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=""
+          case "${GITHUB_REF_NAME}" in *-pre) flags="--prerelease" ;; esac
+          if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" dist/*_public.zip dist/*_public.zip.sha256 --clobber --repo "${GITHUB_REPOSITORY}"
+            gh release edit "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes-file dist/release_notes.md --repo "${GITHUB_REPOSITORY}" $flags
+          else
+            gh release create "${GITHUB_REF_NAME}" dist/*_public.zip dist/*_public.zip.sha256 \
+              --repo "${GITHUB_REPOSITORY}" --title "${GITHUB_REF_NAME}" --notes-file dist/release_notes.md --verify-tag $flags
+          fi

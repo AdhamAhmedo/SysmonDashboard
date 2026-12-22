@@ -325,3 +325,11 @@ a.dashboard-alert-row:hover { background: rgba(75,145,255,.08); }
 .rule-box { display: grid; gap: 6px; margin: 0 0 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #0c1726; font-size: 13px; }
 .rule-where div { margin-top: 2px; }
 .alert-bar-title .toolbar-spacer { flex: 1; }
+
+/* Updates box (Configuration page) */
+.update-line { display: flex; justify-content: space-between; gap: 10px; margin: 0 0 10px; font-size: 13px; }
+.update-check { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 14px; cursor: pointer; }
+.update-check input { accent-color: var(--blue); }
+.update-history { margin: 8px 0 0; font-size: 12px; line-height: 1.6; }
+#updates .button-row { margin-top: 10px; }
+#updates .muted#updateStatus { margin: 8px 0 12px; }

@@ -5,14 +5,15 @@ __pycache__/
 instance/
 *.tmp
 
+
 data/*
 !data/.gitkeep
 exports/*
 !exports/.gitkeep
+# Your working draft, the last applied copy and backups may contain machine-specific paths and filters.
 config/SysmonDashboard.xml
 config/last_applied.*
 config/applied/*
 !config/applied/.gitkeep
 config/backups/*
 !config/backups/.gitkeep
-

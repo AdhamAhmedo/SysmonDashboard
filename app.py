@@ -4,6 +4,11 @@ import os
 import threading
 import webbrowser
 
+from utils import update_apply
+
+if __name__ == "__main__":
+    update_apply.startup()   # applies a waiting update before any other module of the program is loaded
+
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
@@ -12,6 +17,7 @@ from routes.dashboard import dashboard_bp
 from routes.events import events_bp
 from routes.reports import reports_bp
 from routes.settings import settings_bp
+from routes.updates import updates_bp
 from services import config_service
 from services.alert_monitor import monitor
 from utils import paths
@@ -30,7 +36,7 @@ def create_app(test_config=None):
     if test_config:
         app.config.update(test_config)
     init_security(app)
-    for blueprint in (dashboard_bp, events_bp, alerts_bp, reports_bp, settings_bp):
+    for blueprint in (dashboard_bp, events_bp, alerts_bp, reports_bp, settings_bp, updates_bp):
         app.register_blueprint(blueprint)
 
     @app.context_processor
@@ -80,7 +86,9 @@ def main():
         monitor.start()
     url = f"http://{HOST}:{args.port}/"
     print(f"{APP_NAME} {__version__} is running at {url}  (press Ctrl+C to stop)")
-    if not args.no_browser:
+    update_apply.mark_started(paths.DATA_DIR, __version__)
+    restarted = os.environ.get("SYSMON_DASHBOARD_RESTARTED") == "1"   # the open browser tab reloads itself
+    if not args.no_browser and not restarted:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     app.run(host=HOST, port=args.port, debug=False, threaded=True, use_reloader=False)
 

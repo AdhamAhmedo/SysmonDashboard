@@ -10,6 +10,7 @@
     <a href="#alerts">Alerts</a>
     <a href="#settings">Configuration</a>
     <a href="#reports">Export</a>
+    <a href="#updates">Updates</a>
     <a href="#faq">Questions and answers</a>
     <a href="#glossary">Glossary</a>
     <a href="#troubleshooting">Troubleshooting</a>
@@ -62,6 +63,15 @@
         <li>By default: time, event ID, event type, record number, provider. No names, paths or commands.</li>
         <li><em>Include detailed information</em> adds computer, program, summary and all fields. Review the file before sharing it.</li>
       </ul></section>
+    <section id="updates" class="panel help-section"><h2>Updates</h2>
+      <ul>
+        <li>The update check is off by default. Turn it on in <strong>Configuration</strong>, in the <strong>Updates</strong> box.</li>
+        <li>When it is on, the dashboard asks GitHub for the newest release once a day and when you press <strong>Check now</strong>. GitHub can see your IP address. Nothing about your events, rules or computer is sent.</li>
+        <li>When a newer version exists, an <strong>Update</strong> badge appears in the header. Open it to read the release notes, then press <strong>Download and install</strong>.</li>
+        <li>The download is checked, tested and kept aside first. The new version starts after a restart. With <code>start.bat</code> the button <strong>Restart now</strong> does it. Otherwise close the dashboard and start it again.</li>
+        <li>If the update fails, the old version stays. <strong>Go back to</strong> in the Updates box restores the previous version. Your data is never changed by an update.</li>
+        <li><code>start.bat</code> is not replaced by an update. If a release changes it, the update panel says so.</li>
+      </ul></section>
     <section id="faq" class="panel help-section"><h2>Questions and answers</h2>
       <details><summary>Why did events disappear from the log?</summary><p>The Windows Sysmon log has a maximum size. When it is full, Windows overwrites the oldest events. Busy event types fill it quickly. Alerts keep a saved copy of their event, so those stay.</p></details>
       <details><summary>Does the dashboard delete anything?</summary><p>No. Archiving moves alerts to an archive file, and deleted rules go to the Library. Only the buttons marked “permanently” delete for good.</p></details>
@@ -96,7 +106,7 @@
     <section id="about" class="panel help-section"><h2>About and privacy</h2>
       <ul>
         <li>Sysmon Dashboard {{ app_version }}. MIT licence. Not affiliated with Microsoft.</li>
-        <li>Runs only on this computer (127.0.0.1). No external requests, no analytics.</li>
+        <li>Runs only on this computer (127.0.0.1). No analytics. No external requests unless you turn on the update check.</li>
         <li>Your data lives in the <code>data</code>, <code>config</code> and <code>exports</code> folders (or the folder in <code>SYSMON_DASHBOARD_HOME</code>). These are excluded from Git, so the project can be shared without your logs or research.</li>
         <li>Alerts keep a copy of their event. You can turn that off in Alerts → Options.</li>
       </ul></section>

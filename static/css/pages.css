@@ -405,3 +405,7 @@ a.dashboard-alert-row:hover { background: rgba(75,145,255,.08); }
 .swatch input { margin: 0; }
 .swatch:has(input:checked) { border-color: var(--src); background: color-mix(in srgb, var(--src) 16%, transparent); }
 .swatch:has(input:disabled) { opacity: .45; cursor: default; }
+#exportSources [hidden], #exportTypeField[hidden] { display: none; }
+.heading-actions .source-switch span { padding: 6px 13px; }
+#sourceProblems:empty { display: none; }
+.src-row.tinted td.event-time, .src-row.tinted td .muted { color: #c3d2e6; }

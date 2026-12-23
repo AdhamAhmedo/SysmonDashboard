@@ -1,7 +1,7 @@
-from flask import Blueprint, jsonify, redirect, render_template, url_for
+from flask import Blueprint, jsonify, redirect, render_template, request, url_for
 
 from routes.common import api
-from services import alert_service, config_service, event_service, sysmon_service
+from services import alert_service, combined_events, config_service, event_service, log_sources, sysmon_service
 from services.alert_monitor import monitor
 
 dashboard_bp = Blueprint("dashboard", __name__)
@@ -14,7 +14,7 @@ def dashboard_root():
 
 @dashboard_bp.route("/dashboard")
 def dashboard_page():
-    return render_template("dashboard.html", active_page="dashboard")
+    return render_template("dashboard.html", active_page="dashboard", sources=log_sources.describe())
 
 
 @dashboard_bp.route("/help")
@@ -38,10 +38,21 @@ def overview():
         "applied": config_service.applied_state(),
         "events_error": None, "summary": None, "recent_events": [], "log": None,
     }
+    sources = combined_events.choose(request.args.get("view"))
+    payload["mixed"] = sources != [combined_events.SYSMON]
     try:
-        payload["summary"] = event_service.get_summary()
-        payload["recent_events"] = event_service.search_events(limit=8)["events"]
-        payload["log"] = event_service.get_log_info()
+        if payload["mixed"]:
+            payload["summary"] = combined_events.summary(sources)
+            latest = combined_events.search(sources, limit=8)
+            payload["recent_events"], payload["problems"] = latest["events"], latest["problems"]
+            try:                # the "Events in the log" card counts the Sysmon log only
+                payload["log"] = event_service.get_log_info()
+            except event_service.EventLogError:
+                pass
+        else:
+            payload["summary"] = event_service.get_summary()
+            payload["recent_events"] = event_service.search_events(limit=8)["events"]
+            payload["log"] = event_service.get_log_info()
     except event_service.EventLogError as error:
         payload["events_error"] = {"message": str(error), "kind": error.kind}
     return jsonify(payload)

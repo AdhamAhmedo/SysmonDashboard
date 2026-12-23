@@ -26,17 +26,21 @@ def csv_safe(value):
 def event_record(event, include_details):
     record = {
         "time": event.get("time", ""), "event_id": event.get("id", ""),
-        "event_type": schema.event_name(event.get("id")), "record_id": event.get("record_id", ""),
+        "event_type": event.get("type_name") or schema.event_name(event.get("id")), "record_id": event.get("record_id", ""),
         "provider": event.get("provider", ""),
     }
+    if "log" in event:        # set when Windows logs are part of the export
+        record["source"] = event["log"]
     if include_details:
         record.update({"computer": event.get("computer", ""), "process": event.get("process", ""),
                        "summary": event.get("details", ""), "fields": event.get("fields", {})})
     return record
 
 
-def stream_csv(events, include_details):
+def stream_csv(events, include_details, with_source=False):
     columns = DETAIL_COLUMNS if include_details else SAFE_COLUMNS
+    if with_source:
+        columns = ["source", *columns]
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow(columns)

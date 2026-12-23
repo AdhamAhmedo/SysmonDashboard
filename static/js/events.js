@@ -381,8 +381,8 @@ async function openFromUrl(params) {
       }
       EventDetail.open({ items: [{ id: data.alert.event_id, alert_id: alertId }], index: 0, load: () => api(`/api/alert/${alertId}/event`) });
     } else if (record) {
-      EventDetail.open({ items: [{ record_id: record }], index: 0,
-        load: async (item) => { const d = await api(`/api/events/${item.record_id}`); return { event: d.event, source: 'live', alert: null }; } });
+      EventDetail.open({ items: [{ record_id: record, source: params.get('log') || '' }], index: 0,
+        load: async (item) => { const d = await api(recordUrl(item)); return { event: d.event, source: 'live', alert: null }; } });
     }
   } catch (error) { toast(friendly(error), 'error'); }
 }

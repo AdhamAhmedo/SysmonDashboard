@@ -105,6 +105,31 @@ def search(sources, text=None, since=None, until=None, limit=100, cursor=None):
             "more": more, "scanned": scanned, "scan_capped": capped, "problems": problems}
 
 
+def readable(sources):
+    """Split the sources into the ones that can be read now and messages about the others."""
+    ok, problems, errors = [], [], []
+    for source in sources:
+        try:
+            events.query_range(count=1, channel=None if source == SYSMON else source)
+            ok.append(source)
+        except events.EventLogError as error:
+            errors.append(error)
+            problems.append(_problem(source, error))
+    if errors and not ok:
+        raise events.EventLogError(" ".join(problems), errors[0].kind)
+    return ok, problems
+
+
+def iterate(sources, limit=None, since=None, until=None):
+    """Events from the sources, newest first, for exports."""
+    remaining = events.EXPORT_CAP if limit is None else min(int(limit), events.EXPORT_CAP)
+    for event, _ in _merged(sources, {}, min(events.PAGE_BATCH, remaining), since, until, []):
+        if remaining <= 0:
+            return
+        yield event
+        remaining -= 1
+
+
 def summary(sources, since=None, until=None):
     """Counts over time for the chart on the Events page."""
     sample = events.SUMMARY_SAMPLE

@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.4.6">
-  <img alt="Version 2.4.6" src="https://img.shields.io/badge/version-2.4.6-2f75e8"></a>
+  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.4.7">
+  <img alt="Version 2.4.7" src="https://img.shields.io/badge/version-2.4.7-2f75e8"></a>
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
   <a href="https://github.com/AdhamAhmedo/SysmonDashboard/blob/main/LICENSE">
@@ -229,6 +229,7 @@ Off by default. Open **⋯ → Settings → Logs** and turn on **Windows logs**.
 * The default logs are Security, System, Application, PowerShell and Windows Defender. Only important events are read from them, such as logons, new accounts, new services, cleared logs, PowerShell scripts and threat detections.
 * **Add logs** lets you search, select several and review them. You can also remove several at once. An added log shows all its events.
 * Each log is test-read before it is added. A log that cannot be read is not added, and the reason is shown.
+* **Overview** and **Export** have the same choice of sources.
 * On the **Events** page, choose **Sysmon**, **Windows** or **Both**, and filter by log.
 * Sysmon rows and Windows rows have their own color, chosen in **Settings → Logs → Row colors**. The **Source** column can be hidden from **Columns**.
 * The Security log needs administrator rights. A log that cannot be read is named on the page, and the others are still shown.

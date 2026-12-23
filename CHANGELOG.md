@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.4.7 - 2026-12-23
+
+Overview and Export can now use Windows logs too.
+
+### Added
+- **Overview:** Choose **Sysmon**, **Windows** or **Both**. Latest activity shows the source of each event, and a new view counts activity by log.
+- **Export:** Choose which logs go into the file, including a single Windows log. A **source** column is added when Windows logs are included.
+
+### Good to Know
+- If a chosen log cannot be read, the export says which one was left out.
+- These choices appear only when Windows logs are on. Alerts still use Sysmon only.
+
 ## 2.4.6 - 2026-12-23
 
 Sysmon and Windows events are easier to tell apart.

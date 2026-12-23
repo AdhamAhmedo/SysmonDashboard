@@ -2,10 +2,30 @@
 
 function selectedFormat() { return $('input[name="format"]:checked').value; }
 
+/* The source controls exist only when Windows logs are on. */
+function exportView() {
+  const box = $('#exportSources');
+  if (!box) return 'sysmon';
+  return box.dataset.sysmon ? ($('#exportView').value || 'both') : 'windows';
+}
+function showSourceFields() {
+  const view = exportView();
+  $('#exportTypeField').hidden = view !== 'sysmon';
+  if (view !== 'sysmon') $('#exportType').value = '';
+  if ($('#exportSources')) {
+    $('#exportLogField').hidden = view === 'sysmon';
+    if (view === 'sysmon') $('#exportLog').value = '';
+  }
+  updatePrivacyNote();
+}
+
 function exportUrl() {
   const params = new URLSearchParams({ format: selectedFormat(), limit: $('#exportLimit').value, details: String($('#exportDetails').checked) });
   const type = $('#exportType').value;
   if (type) { const [key, value] = type.split(':'); params.set(key, value); }
+  const view = exportView();
+  if ($('#exportSources') && view !== 'both') params.set('view', view);
+  if ($('#exportSources') && $('#exportLog').value) params.set('log', $('#exportLog').value);
   const from = localInputToIso($('#exportFrom').value);
   const to = localInputToIso($('#exportTo').value, true);
   if (from) params.set('from', from);
@@ -20,7 +40,7 @@ function updatePrivacyNote() {
   note.className = `notice ${details ? 'notice-warning' : 'notice-info'}`;
   note.textContent = details
     ? 'This file will contain private details such as folder paths, usernames and command lines. Do not share it publicly without reviewing it.'
-    : 'This file will contain: time, event ID, event type, record number and provider. It does not contain computer names, usernames, file paths or command lines.';
+    : `This file will contain: ${exportView() === 'sysmon' ? '' : 'source log, '}time, event ID, event type, record number and provider. It does not contain computer names, usernames, file paths or command lines.`;
 }
 
 async function download(event) {
@@ -38,6 +58,8 @@ async function download(event) {
       $('#exportProblem').append(h('div', { class: 'notice notice-warning', role: 'alert' }, message, ' ', eventErrorHelp(kind)));
       return;
     }
+    const skipped = response.headers.get('X-Skipped-Logs');
+    if (skipped) $('#exportProblem').append(h('div', { class: 'notice notice-warning', role: 'alert' }, `Not included in the file. ${skipped}`));
     controller.abort();            // headers are fine: let the browser download the file itself
     window.location.assign(exportUrl());
     toast('Your download is starting.', 'success');
@@ -53,5 +75,6 @@ document.addEventListener('DOMContentLoaded', () => {
     .forEach(([value, label]) => type.append(h('option', { value }, label)));
   $('#exportDetails').addEventListener('change', updatePrivacyNote);
   $('#exportForm').addEventListener('submit', download);
-  updatePrivacyNote();
+  ['#exportView', '#exportLog'].forEach((id) => { if ($(id)) $(id).addEventListener('change', showSourceFields); });
+  showSourceFields();
 });

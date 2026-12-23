@@ -15,13 +15,42 @@ const COLUMNS = [
   { key: 'user', label: 'User', on: false }, { key: 'src', label: 'Source address:port', on: true }, { key: 'dst', label: 'Destination address:port', on: true },
   { key: 'proto', label: 'Protocol', on: false }, { key: 'details', label: 'What happened', fixed: true },
 ];
-const FILTER_KEYS = ['q', 'type', 'mode', 'at', 'tol', 'from', 'to', 'size'];
+const FILTER_KEYS = ['view', 'log', 'q', 'type', 'mode', 'at', 'tol', 'from', 'to', 'size'];
 
 /* ---------- columns ---------- */
 function visibleColumns() {
   let saved = null;
   try { saved = JSON.parse(safeStorage((s) => s.getItem('eventColumns')) || 'null'); } catch (error) { saved = null; }
-  return COLUMNS.filter((c) => c.fixed || (saved && c.key in saved ? saved[c.key] : c.on));
+  const columns = COLUMNS.filter((c) => c.fixed || (saved && c.key in saved ? saved[c.key] : c.on));
+  if (windowsOn()) columns.splice(1, 0, { key: 'log', label: 'Source', fixed: true });
+  return columns;
+}
+
+/* ---------- Windows logs: the switch and filter exist only when they are turned on ---------- */
+function windowsOn() { return Boolean($('#filterForm').dataset.windows); }
+function currentView() {
+  if (!windowsOn()) return 'sysmon';
+  if (!$('#filterForm').dataset.sysmon) return 'windows';
+  const checked = $('input[name="sourceView"]:checked');
+  return checked ? checked.value : 'both';
+}
+function showSourceInputs() {
+  const view = currentView();
+  if (windowsOn()) $('#logFilterLabel').hidden = view === 'sysmon';
+  if (windowsOn() && view === 'sysmon') $('#logFilter').value = '';
+  if (view !== 'sysmon') $('#typeFilter').value = '';       // event types belong to Sysmon
+  $('#typeFilter').closest('label').hidden = view !== 'sysmon';
+}
+function showSourceProblems(problems) {
+  if (windowsOn()) $('#sourceProblems').textContent = (problems || []).join(' ');
+}
+function sourceParams(params, f) {
+  if (f.view) params.set('view', f.view);
+  if (f.log) params.set('log', f.log);
+  return params;
+}
+function recordUrl(item) {
+  return `/api/events/${item.record_id}${item.source ? `?log=${encodeURIComponent(item.source)}` : ''}`;
 }
 function saveColumns(map) { safeStorage((s) => s.setItem('eventColumns', JSON.stringify(map))); }
 
@@ -36,7 +65,9 @@ function renderColumnsMenu() {
 
 /* ---------- filters: controls <-> URL ---------- */
 function readFilters() {
+  const view = currentView();
   return {
+    view: windowsOn() && view !== 'both' ? view : '', log: windowsOn() ? $('#logFilter').value : '',
     q: $('#searchInput').value.trim(), type: $('#typeFilter').value, mode: $('#timeMode').value,
     at: localInputToIso($('#atTime').value), tol: $('#atTol').value,
     from: localInputToIso($('#fromTime').value), to: localInputToIso($('#toTime').value), size: $('#pageSize').value,
@@ -44,6 +75,12 @@ function readFilters() {
 }
 
 function writeFilters(f) {
+  if (windowsOn()) {
+    const view = f.view || (f.type ? 'sysmon' : '');       // a link with an event type is about Sysmon
+    const radio = $(`input[name="sourceView"][value="${view === 'sysmon' || view === 'windows' ? view : 'both'}"]`);
+    if (radio) radio.checked = true;
+    $('#logFilter').value = [...$('#logFilter').options].some((o) => o.value === f.log) ? f.log : '';
+  }
   $('#searchInput').value = f.q || '';
   $('#typeFilter').value = f.type || '';
   $('#timeMode').value = f.mode || '';
@@ -53,6 +90,7 @@ function writeFilters(f) {
   $('#toTime').value = f.to ? toLocalInput(new Date(f.to)) : '';
   $('#pageSize').value = f.size || '100';
   showTimeInputs();
+  showSourceInputs();
 }
 
 function showTimeInputs() {
@@ -129,7 +167,8 @@ function showProblem(error) {
 function cellFor(column, event) {
   switch (column.key) {
     case 'time': return h('td', { class: 'event-time' }, formatTime(event.time));
-    case 'type': return h('td', { class: 'nowrap' }, h('span', { class: 'event-id' }, event.id), ' ', h('span', { class: 'type-name' }, eventTypeName(event.id)));
+    case 'log': return h('td', { class: 'nowrap' }, h('span', { class: `badge source-badge ${event.source ? 'is-windows' : ''}` }, event.source ? event.log : 'Sysmon'));
+    case 'type': return h('td', { class: 'nowrap' }, h('span', { class: 'event-id' }, event.id), ' ', h('span', { class: 'type-name' }, typeName(event)));
     case 'process': return h('td', { class: 'nowrap' }, event.process || '—');
     case 'user': return h('td', { class: 'nowrap' }, event.user || '—');
     case 'src': return h('td', { class: 'nowrap mono-cell' }, event.src || '—');
@@ -146,10 +185,10 @@ function renderTable() {
   if (!state.events.length) {
     const filtered = $('#searchInput').value || hasNarrowFilters();
     rows.push(h('tr', null, h('td', { colspan: columns.length, class: 'empty-cell' },
-      filtered ? 'No events match these filters.' : 'No events yet. If Sysmon is installed, use the computer for a moment and press Refresh.')));
+      filtered ? 'No events match these filters.' : (currentView() === 'sysmon' ? 'No events yet. If Sysmon is installed, use the computer for a moment and press Refresh.' : 'No events in the chosen logs.'))));
   }
   state.events.forEach((event, index) => {
-    const row = h('tr', { tabindex: '0', class: 'clickable-row', 'aria-label': `${eventTypeName(event.id)} at ${formatTime(event.time)}. Press Enter for details.` }, columns.map((c) => cellFor(c, event)));
+    const row = h('tr', { tabindex: '0', class: 'clickable-row', 'aria-label': `${event.source ? `${event.log}: ` : ''}${typeName(event)} at ${formatTime(event.time)}. Press Enter for details.` }, columns.map((c) => cellFor(c, event)));
     row.addEventListener('click', () => openDetail(index));
     row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(index); } });
     rows.push(row);
@@ -160,7 +199,7 @@ function renderTable() {
 function openDetail(index) {
   EventDetail.open({
     items: state.events, index, terms: parseTerms($('#searchInput').value),
-    load: async (item) => { const data = await api(`/api/events/${item.record_id}`); return { event: data.event, source: 'live', alert: null }; },
+    load: async (item) => { const data = await api(recordUrl(item)); return { event: data.event, source: 'live', alert: null }; },
   });
 }
 
@@ -201,16 +240,17 @@ async function loadPage({ append = false } = {}) {
   $('#searchProgress').hidden = true;
   try {
     for (;;) {
-      const params = typeParams(timeParams(new URLSearchParams(), f), f);
+      const params = sourceParams(typeParams(timeParams(new URLSearchParams(), f), f), f);
       params.set('limit', String(Math.max(1, limit - collected.length)));
       if (f.q) params.set('q', f.q);
-      if (cursor) params.set('before', cursor);
+      if (cursor) params.set(typeof cursor === 'object' ? 'cursor' : 'before', typeof cursor === 'object' ? JSON.stringify(cursor) : cursor);
       const data = await api(`/api/events?${params}`);
       if (mine !== state.requestId) return;
       collected = collected.concat(data.events);
       state.scanned += data.scanned;
       state.events = collected; state.nextCursor = data.next_cursor; state.more = data.more; state.capped = data.scan_capped;
       renderTable();
+      showSourceProblems(data.problems);
       if (state.capped && collected.length >= limit) { state.capped = false; state.more = true; }
       if (state.capped && !state.stop) { updateProgress(collected.length); renderMeta(true); cursor = data.next_cursor; continue; }
       break;
@@ -276,7 +316,7 @@ async function loadTimeline() {
   showZoom();
   try {
     const f = readFilters();
-    const data = await api(`/api/events/summary?${typeParams(timeParams(new URLSearchParams(), f), f)}`);
+    const data = await api(`/api/events/summary?${sourceParams(typeParams(timeParams(new URLSearchParams(), f), f), f)}`);
     state.logRecords = data.log && data.log.records;
     const timeline = $('#eventTimeline');
     if (!data.timeline.length || !data.sample_size) {
@@ -329,10 +369,11 @@ document.addEventListener('DOMContentLoaded', () => {
   renderColumnsMenu();
   restoreFilters();
   renderTable();
+  $$('input[name="sourceView"]').concat(windowsOn() ? [$('#logFilter')] : []).forEach((input) => input.addEventListener('change', () => { showSourceInputs(); startOver(); }));
   $('#filterForm').addEventListener('submit', (e) => { e.preventDefault(); startOver(); });
   ['typeFilter', 'pageSize', 'atTime', 'atTol', 'fromTime', 'toTime'].forEach((id) => $(`#${id}`).addEventListener('change', startOver));
   $('#timeMode').addEventListener('change', () => { showTimeInputs(); if (!['around', 'custom'].includes($('#timeMode').value) || $('#atTime').value || $('#fromTime').value) startOver(); });
-  $('#resetFilters').addEventListener('click', () => { $('#filterForm').reset(); showTimeInputs(); startOver(); });
+  $('#resetFilters').addEventListener('click', () => { $('#filterForm').reset(); writeFilters({}); startOver(); });
   $('#refreshEvents').addEventListener('click', startOver);
   $('#zoomOut').addEventListener('click', () => { $('#timeMode').value = ''; showTimeInputs(); startOver(); });
   $('#olderPage').addEventListener('click', goOlder);

@@ -4,6 +4,22 @@
 <section class="page-heading"><div><h1>Settings</h1></div></section>
 
 <div class="preferences-grid">
+  <section class="panel" id="sources">
+    <div class="panel-heading"><div><h2>Event sources</h2><p class="muted">The logs shown on the Events page.</p></div></div>
+    <label class="menu-check"><input type="checkbox" id="sysmonOn" disabled> Sysmon</label>
+    <label class="menu-check"><input type="checkbox" id="windowsOn" disabled> Windows logs</label>
+    <details class="go-back-details" id="logsDetails">
+      <summary>Choose Windows logs</summary>
+      <div class="go-back-body">
+        <ul class="log-list" id="logList"></ul>
+        <div class="log-add">
+          <select class="select-control" id="logAdd" aria-label="Log to add"><option value="">Add a log…</option></select>
+          <button class="button button-secondary button-small" id="logAddButton" type="button">Add</button>
+        </div>
+      </div>
+    </details>
+  </section>
+
   <section class="panel" id="updates">
     <div class="panel-heading"><div><h2>Updates</h2><p class="muted">Check for a newer version and install it from here.</p></div></div>
     <div id="updatesBody"><p class="muted">Loading…</p></div>
@@ -25,4 +41,4 @@
   </section>
 </div>
 {% endblock %}
-{% block scripts %}{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/sources.js') }}"></script>{% endblock %}

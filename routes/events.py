@@ -1,15 +1,33 @@
+import json
+
 from flask import Blueprint, jsonify, render_template, request
 
 from routes.common import api, event_filters
-from services import event_service
+from services import combined_events, event_service, log_sources
 from utils.validators import InputError, parse_int
+
+
+def _sources(ids):
+    """The logs this request reads. Sysmon event types only exist in Sysmon."""
+    sources = combined_events.choose(request.args.get("view"), request.args.get("log"))
+    if ids and combined_events.SYSMON in sources:
+        return [combined_events.SYSMON]
+    return sources
+
+
+def _cursor():
+    try:
+        value = json.loads(request.args.get("cursor") or "{}")
+        return {str(k): int(v) for k, v in value.items()}
+    except (ValueError, TypeError, AttributeError):
+        raise InputError("The page position is not valid.") from None
 
 events_bp = Blueprint("events", __name__)
 
 
 @events_bp.route("/events")
 def events_page():
-    return render_template("events.html", active_page="events")
+    return render_template("events.html", active_page="events", sources=log_sources.describe())
 
 
 @events_bp.route("/api/events")
@@ -19,8 +37,13 @@ def list_events():
     before = parse_int(request.args.get("before"), "before", None, 1)
     ids, since, until = event_filters()
     text = request.args.get("q", "").strip()[:200]
-    result = event_service.search_events(ids=ids, text=text or None, since=since,
-                                         before=before, limit=limit, until=until)
+    sources = _sources(ids)
+    if sources == [combined_events.SYSMON]:
+        result = event_service.search_events(ids=ids, text=text or None, since=since,
+                                             before=before, limit=limit, until=until)
+    else:
+        result = combined_events.search(sources, text=text or None, since=since, until=until,
+                                        limit=limit, cursor=_cursor())
     return jsonify({"success": True, **result})
 
 
@@ -28,6 +51,9 @@ def list_events():
 @api
 def events_summary():
     ids, since, until = event_filters()
+    sources = _sources(ids)
+    if sources != [combined_events.SYSMON]:
+        return jsonify({"success": True, **combined_events.summary(sources, since=since, until=until), "log": None})
     return jsonify({"success": True, **event_service.get_summary(ids=ids, since=since, until=until),
                     "log": event_service.get_log_info()})
 
@@ -35,7 +61,9 @@ def events_summary():
 @events_bp.route("/api/events/<int:record_id>")
 @api
 def event_detail(record_id):
-    return jsonify({"success": True, "event": event_service.get_event(record_id)})
+    log = request.args.get("log")
+    event = combined_events.get_event(record_id, log) if log else event_service.get_event(record_id)
+    return jsonify({"success": True, "event": event})
 
 
 @events_bp.route("/api/events/<int:record_id>/related")

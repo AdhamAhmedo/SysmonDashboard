@@ -33,6 +33,7 @@ ALERT_SETTINGS_FILE = DATA_DIR / "alert_settings.json"
 RULE_LIBRARY_FILE = DATA_DIR / "rule_library.json"
 EVIDENCE_DIR = DATA_DIR / "evidence"
 EXPORT_DIR = APP_HOME / "exports"
+LOG_SOURCES_FILE = DATA_DIR / "log_sources.json"
 
 
 def ensure_project_directories():

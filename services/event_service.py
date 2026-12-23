@@ -109,23 +109,25 @@ def build_xpath(ids=None, before=None, after=None, record_id=None, time_from=Non
 
 
 def query_page(ids=None, before=None, after=None, count=100, newest_first=True,
-               record_id=None, detail=False, time_from=None, time_to=None, keep_raw=False):
+               record_id=None, detail=False, time_from=None, time_to=None, keep_raw=False, channel=None):
     xpath = build_xpath(ids, before, after, record_id, time_from, time_to)
-    args = ["qe", EVENT_LOG]
+    args = ["qe", channel or EVENT_LOG]
     if xpath:
         args.append(f"/q:{xpath}")
     args += [f"/c:{int(count)}", f"/rd:{'true' if newest_first else 'false'}", "/f:xml"]
     return parse_event_xml(_run_wevtutil(args), detail=detail, keep_raw=keep_raw)
 
 
-def query_range(ids=None, before=None, count=100, time_from=None, time_to=None, detail=False, keep_raw=False):
+def query_range(ids=None, before=None, count=100, time_from=None, time_to=None, detail=False, keep_raw=False,
+                channel=None):
     """query_page with a time range. If Windows rejects the time query, ask without it (callers filter by time)."""
     try:
         return query_page(ids=ids, before=before, count=count, detail=detail, time_from=time_from, time_to=time_to,
-                          keep_raw=keep_raw)
+                          keep_raw=keep_raw, channel=channel)
     except EventLogError as error:
         if error.kind == "bad_query" and (time_from or time_to):
-            return query_page(ids=ids, before=before, count=count, detail=detail, keep_raw=keep_raw)
+            return query_page(ids=ids, before=before, count=count, detail=detail, keep_raw=keep_raw,
+                              channel=channel)
         raise
 
 
@@ -226,6 +228,11 @@ def _parse_event(node, index, detail):
             else:
                 fields[name] = value
 
+    if provider != "Microsoft-Windows-Sysmon":     # some Windows events keep their values in UserData
+        for item in node.findall("{*}UserData//*"):
+            if len(item) == 0 and (item.text or "").strip():
+                fields.setdefault(item.tag.split("}")[-1], item.text.strip())
+
     image = _flat(fields.get("Image") or fields.get("SourceImage"))
     event = {
         "key": record_id or f"{timestamp}-{event_id}-{index}",
@@ -306,15 +313,18 @@ def pretty_raw(raw):
 
 def to_list_item(event):
     """What the Event Explorer table needs (no fields, no raw XML)."""
-    return {key: event.get(key, "") for key in
+    item = {key: event.get(key, "") for key in
             ("key", "id", "time", "record_id", "computer", "provider", "details", "process",
              "user", "proto", "src", "dst")}
+    item.update({key: event[key] for key in ("source", "log", "type_name") if key in event})   # set in mixed views
+    return item
 
 
 # ------------------------------------------------------------------- searching
 
 def _haystack(event):
-    parts = [event["id"], event["details"], event["process"], event["computer"], schema.event_name(event["id"]),
+    parts = [event["id"], event["details"], event["process"], event["computer"],
+             event.get("type_name") or schema.event_name(event["id"]), event.get("log", ""),
              event["time"], event["time"].replace("T", " "), event.get("src", ""), event.get("dst", "")]
     parts.extend(_flat(value) for value in event["fields"].values())
     return " ".join(parts).casefold()
@@ -389,8 +399,8 @@ def search_events(ids=None, text=None, since=None, before=None, limit=100, scan_
     }
 
 
-def get_event(record_id):
-    events = query_page(record_id=record_id, count=1, detail=True)
+def get_event(record_id, channel=None):
+    events = query_page(record_id=record_id, count=1, detail=True, channel=channel)
     if not events:
         raise EventNotFound("That event is no longer in the log (it may have been overwritten).")
     return events[0]

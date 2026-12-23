@@ -74,6 +74,8 @@ function helpTip(key) {
 
 /* ---------- formatting ---------- */
 function eventTypeName(id) { return EVENT_NAMES[Number(id)] || `Event ${id}`; }
+/* Windows events carry their own name: their numbers mean something else than Sysmon numbers. */
+function typeName(event) { return event.type_name || eventTypeName(event.id); }
 function formatNumber(value) { return value === null || value === undefined ? '—' : Number(value).toLocaleString(); }
 
 function parseTime(value) {

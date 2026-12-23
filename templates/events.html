@@ -25,7 +25,24 @@
 </section>
 
 <section class="panel event-browser">
-  <form class="filter-toolbar" id="filterForm" role="search" aria-label="Filter events">
+  {% set windows_on = sources.windows %}
+  {% if windows_on %}
+  <div class="source-bar">
+    {% if sources.sysmon %}
+    <fieldset class="source-switch"><legend class="sr-only">Show events from</legend>
+      {% for value, text in [('sysmon', 'Sysmon'), ('windows', 'Windows'), ('both', 'Both')] %}
+      <label><input type="radio" name="sourceView" value="{{ value }}" {% if value == 'both' %}checked{% endif %}><span>{{ text }}</span></label>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
+    <label id="logFilterLabel"><span class="sr-only">Windows log</span><select class="select-control" id="logFilter">
+      <option value="">All Windows logs</option>
+      {% for log in sources.logs %}<option value="{{ log.name }}">{{ log.label }}</option>{% endfor %}
+    </select></label>
+    <span class="source-problems" id="sourceProblems" role="status"></span>
+  </div>
+  {% endif %}
+  <form class="filter-toolbar" id="filterForm" data-windows="{{ '1' if sources.windows else '' }}" data-sysmon="{{ '1' if sources.sysmon else '' }}" role="search" aria-label="Filter events">
     <label class="search-box"><span class="sr-only">Search events</span><span aria-hidden="true">⌕</span>
       <input id="searchInput" type="search" placeholder="Search events…" maxlength="300" autocomplete="off" title="All words must appear. Use “quotes” for an exact phrase. A pasted date and time jumps to that moment."></label>
     <label><span class="sr-only">Event type</span><select class="select-control" id="typeFilter"><option value="">All event types</option></select></label>
@@ -53,7 +70,7 @@
   </div>
   <div class="result-line"><span class="result-count" id="resultCount" role="status" aria-live="polite">Loading…</span><span id="searchNote" class="hint-inline"></span></div>
   <div class="table-wrap event-table-wrap" aria-busy="false" id="tableWrap" tabindex="0" role="region" aria-label="Events table">
-    <table class="event-table"><caption class="sr-only">Sysmon events, newest first</caption>
+    <table class="event-table"><caption class="sr-only">Events, newest first</caption>
       <thead id="eventHead"></thead>
       <tbody id="eventRows"></tbody>
     </table>

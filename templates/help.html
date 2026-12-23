@@ -35,6 +35,7 @@
         <li><strong>Search:</strong> finds events containing <em>all</em> your words, in any order. Use “quotes” for an exact phrase. The whole log is searched, newest first; <em>Stop</em> pauses it and keeps the results.</li>
         <li><strong>Time:</strong> choose a recent period, <em>Around a moment</em> (one exact time with a tolerance), or a custom From/To. Pasting a timestamp into the search box works too.</li>
         <li><strong>Timeline:</strong> click a bar to zoom in, down to single seconds.</li>
+        <li><strong>Windows logs:</strong> turn them on in <a class="text-link" href="/preferences#sources">Settings</a>. Then choose <em>Sysmon</em>, <em>Windows</em> or <em>Both</em>, and filter by log. The <em>Source</em> column shows where each event comes from. <em>Related</em> and rules apply to Sysmon events only.</li>
         <li><strong>Columns:</strong> choose which columns to show (user, source, destination, …).</li>
         <li><strong>Details panel:</strong> <em>Details</em> (what happened and every field, grouped), <em>Raw XML</em> (the log as Windows stored it), <em>Related</em> (the same process, its parent and children, or everything around that moment). Words you searched for are highlighted.</li>
         <li><strong>Matched rule:</strong> if the Sysmon rule that recorded the event has a name, it is shown with a link to that rule in your configuration.</li>
@@ -66,6 +67,7 @@
     <section id="preferences" class="panel help-section"><h2>Settings</h2>
       <ul>
         <li>The <strong>Settings</strong> page holds the options of the dashboard itself. The Sysmon XML file is edited in <strong>Configuration</strong>.</li>
+        <li><strong>Event sources:</strong> turn Sysmon and Windows logs on or off, and choose the logs. The Security log needs administrator rights. Overview, Export and Alerts use Sysmon only.</li>
         <li><strong>Updates:</strong> the update check is off by default. Turn it on in <strong>Settings</strong>. When it is on, the dashboard asks GitHub for the newest release once a day and when you press <strong>Check now</strong>. GitHub can see your IP address. Nothing about your events, rules or computer is sent.</li>
         <li>When a newer version exists, an <strong>Update</strong> badge appears in the header. Open it to read the release notes, then press <strong>Download and install</strong>.</li>
         <li>The download is checked, tested and kept aside first. The new version starts after a restart. With <code>start.bat</code> the button <strong>Restart now</strong> does it. Otherwise close the dashboard and start it again.</li>

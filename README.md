@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.4.3">
-  <img alt="Version 2.4.3" src="https://img.shields.io/badge/version-2.4.3-2f75e8"></a>
+  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.4.4">
+  <img alt="Version 2.4.4" src="https://img.shields.io/badge/version-2.4.4-2f75e8"></a>
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
   <a href="https://github.com/AdhamAhmedo/SysmonDashboard/blob/main/LICENSE">
@@ -29,6 +29,7 @@ Sysmon writes a detailed diary of what happens on Windows: programs that start, 
 | | |
 |---|---|
 | **Events** | Search the whole log, filter by type and time, zoom a timeline, open any event for the details, raw XML and related events. |
+| **Windows logs** | Optional: see Security, System, PowerShell, Defender and other logs beside Sysmon. |
 | **Alerts** | Rules that watch for things you care about, with about 50 ready-made rules (MITRE ATT&CK references), status and notes. |
 | **Configuration** | Edit, validate, back up and apply the Sysmon configuration. Build rules without writing XML. |
 | **Settings** | Options of the dashboard itself: update check, install updates, go back to the previous version. |
@@ -219,6 +220,21 @@ CSV or JSON, with a time range and event type if wanted. By default only time, e
 </details>
 
 <details>
+<summary><b>Windows logs</b></summary>
+
+<br>
+
+Off by default. Turn them on in **Settings**, under **Event sources**.
+
+* The default logs are Security, System, Application, PowerShell and Windows Defender. Only important events are read from them, such as logons, new accounts, new services, cleared logs, PowerShell scripts and threat detections.
+* You can remove a log or add another one. An added log shows all its events.
+* On the **Events** page, choose **Sysmon**, **Windows** or **Both**, and filter by log.
+* The Security log needs administrator rights. A log that cannot be read is named on the page, and the others are still shown.
+* PowerShell scripts appear only if Windows records them.
+
+</details>
+
+<details>
 <summary><b>Configure Sysmon correctly</b></summary>
 
 <br>
@@ -303,8 +319,6 @@ The Sysmon element and field knowledge is in `services/sysmon_schema.py`. If a n
 * The dashboard cannot stop Windows from overwriting the oldest events in the Sysmon log. It keeps copies of alerted events instead.
 * The alert monitor runs only while the dashboard is running. It is not a Windows service.
 * Windows localises some tool output. Detection uses numeric codes where possible, but non-English systems are less tested.
-* Automatic updates need a release published on GitHub. Version 2.3.2 and older cannot update themselves.
-* Not yet verified on Windows: `start.bat` (administrator prompt, first-run setup, restart after an update), `Create Desktop Shortcut.bat`, and the exact output of `Sysmon64.exe -c`.
 * Dark theme only.
 
 </details>

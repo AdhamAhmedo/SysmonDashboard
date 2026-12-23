@@ -44,6 +44,7 @@ const EventDetail = (() => {
   const KIND_LABEL = { program: 'Program', file: 'File name', address: 'Network address', user: 'User', name: 'Name', path: 'Folder' };
 
   function headlineParts(event) {
+    if (event.source) return [T(typeName(event)), [T(' · '), T(event.details)]];
     const f = event.fields || {};
     const id = Number(event.id);
     const who = event.process || base(f.Image) || 'A program';
@@ -85,7 +86,9 @@ const EventDetail = (() => {
   /* ---------- tabs ---------- */
   function renderTabs() {
     const tabs = clear(el('drawerTabs'));
-    [['details', 'Details'], ['raw', 'Raw XML'], ['related', 'Related']].forEach(([key, label]) => {
+    const windows = Boolean((state.items[state.index] || {}).source);      // related events exist for Sysmon only
+    if (windows && state.tab === 'related') state.tab = 'details';
+    [['details', 'Details'], ['raw', 'Raw XML'], ...(windows ? [] : [['related', 'Related']])].forEach(([key, label]) => {
       tabs.append(h('button', { class: `tab ${state.tab === key ? 'active' : ''}`, role: 'tab', type: 'button', id: `tab-${key}`,
         'aria-selected': String(state.tab === key), onClick: () => { state.tab = key; safeStorage((s) => s.setItem('eventTab', key)); renderTabs(); renderPanel(); } }, label));
     });
@@ -145,9 +148,9 @@ const EventDetail = (() => {
     const fields = event.fields || {};
     const used = new Set(['RuleName']);
     const nodes = [];
-    const user = fields.User ? `User: ${fields.User}` : '';
+    const user = (event.source ? event.user : fields.User) ? `User: ${event.source ? event.user : fields.User}` : '';
     const menu = kebab(() => [
-      { label: state.showRule ? 'Hide the Sysmon rule' : 'Which Sysmon rule recorded this?', onClick: () => { state.showRule = !state.showRule; renderPanel(); } },
+      ...(event.source ? [] : [{ label: state.showRule ? 'Hide the Sysmon rule' : 'Which Sysmon rule recorded this?', onClick: () => { state.showRule = !state.showRule; renderPanel(); } }]),
       { label: 'Copy fields', onClick: () => copyText(JSON.stringify(fields, null, 2)) },
       { label: 'Copy raw XML', onClick: () => copyText(event.raw_xml || '') },
     ], { label: 'More about this event', className: 'summary-menu' });
@@ -283,7 +286,7 @@ const EventDetail = (() => {
     el('previousEvent').disabled = state.index <= 0;
     el('nextEvent').disabled = state.index >= state.items.length - 1;
     el('previousEvent').hidden = el('nextEvent').hidden = state.items.length <= 1 && !state.back.length;
-    el('drawerTitle').textContent = item.id ? `${eventTypeName(item.id)} (Event ${item.id})` : 'Event';
+    el('drawerTitle').textContent = item.id ? `${typeName(item)} (Event ${item.id})` : 'Event';
     state.current = null;
     clear(el('drawerBanner')); clear(el('drawerAlert'));
     renderTabs();
@@ -298,7 +301,7 @@ const EventDetail = (() => {
         renderAlertBar();
         return;
       }
-      el('drawerTitle').textContent = `${eventTypeName(result.event.id)} (Event ${result.event.id})`;
+      el('drawerTitle').textContent = `${typeName(result.event)} (Event ${result.event.id})`;
       if (result.source === 'saved') {
         el('drawerBanner').replaceChildren(h('div', { class: 'notice notice-info', role: 'note' }, h('strong', null, 'Saved copy. '), 'This event is no longer in the Windows log. This is the copy saved when the alert was created.'));
       } else if (state.back.length) {

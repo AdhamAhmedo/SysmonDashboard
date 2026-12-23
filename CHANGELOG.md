@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.4.4 - 2026-12-23
+
+The Events page can now show Windows logs beside Sysmon.
+
+### Added
+- **Windows Logs:** Turn them on in **Settings**. They are off until you do. You start with important events from Security, System, Application, PowerShell and Windows Defender.
+- **Your Own Choice of Logs:** Remove any of them, or add another log from your computer.
+- **Sysmon, Windows or Both:** A switch on the Events page, a log filter and a **Source** column show where each event comes from.
+- **Sysmon Switch:** Sysmon events can be turned off separately.
+
+### Fixed
+- **Downloads:** `start.bat` and `Create Desktop Shortcut.bat` now come with the line endings Windows expects.
+
+### Good to Know
+- Reading the Security log needs administrator rights.
+- The event type filter is for Sysmon events. Choose **Sysmon** to use it.
+- Overview, Export and Alerts still use Sysmon only.
+
 ## 2.4.3 - 2026-12-23
 
 Added a Settings page. The update options now live there, and going back to an older version is explained in plain words.

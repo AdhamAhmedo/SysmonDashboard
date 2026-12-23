@@ -339,3 +339,23 @@ a.dashboard-alert-row:hover { background: rgba(75,145,255,.08); }
 .go-back-details > summary { cursor: pointer; font-weight: 700; font-size: 15px; }
 .go-back-body { margin-top: 12px; font-size: 14px; line-height: 1.6; }
 .go-back-body .update-line { margin-top: 12px; }
+
+/* ---------- event sources ---------- */
+.source-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 15px 15px 0; }
+.source-switch { display: inline-flex; margin: 0; padding: 0; border: 0; }
+.source-switch label { cursor: pointer; }
+.source-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.source-switch span { display: block; padding: 7px 16px; border: 1px solid var(--border); margin-left: -1px; }
+.source-switch label:first-of-type span { border-radius: 8px 0 0 8px; margin-left: 0; }
+.source-switch label:last-of-type span { border-radius: 0 8px 8px 0; }
+.source-switch input:checked + span { background: var(--blue-2); border-color: var(--blue-2); color: #fff; }
+.source-switch input:focus-visible + span { outline: 2px solid #8ab4ff; outline-offset: 2px; position: relative; }
+.source-problems { color: #f5b84b; }
+.source-badge.is-windows { border: 1px solid #c79bf2; color: #d9b8fa; background: transparent; }
+.log-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.log-list li { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.log-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.log-add { display: flex; flex-wrap: wrap; gap: 8px; }
+.log-add select { min-width: 0; max-width: 100%; flex: 1; }
+
+.go-back-details:not([open]) > .go-back-body { display: none; }

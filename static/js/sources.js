@@ -31,7 +31,25 @@
     $('#logSelectAll').checked = chosen.length > 0 && selected.size === chosen.length;
   }
 
+  /* One row of color choices per source; the other source's color cannot be picked. */
+  function renderColors(data) {
+    const box = $('#colorRows');
+    box.checked = data.color_rows; box.disabled = false;
+    [['sysmon', 'windows'], ['windows', 'sysmon']].forEach(([name, other]) => {
+      const set = $(`#${name}Colors`);
+      $$('label', set).forEach((label) => label.remove());
+      set.append(...data.colors.map((color) => {
+        const title = color[0].toUpperCase() + color.slice(1);
+        const input = h('input', { type: 'radio', name: `${name}Color`, value: color, onChange: () => change({ [`${name}_color`]: color }) });
+        input.checked = data[`${name}_color`] === color;
+        input.disabled = data[`${other}_color`] === color;
+        return h('label', { class: `swatch c-${color}`, title }, input, h('span', { class: 'key-square', 'aria-hidden': 'true' }), h('span', { class: 'swatch-name' }, title));
+      }));
+    });
+  }
+
   function render(data) {
+    renderColors(data);
     ['sysmon', 'windows'].forEach((key) => { const box = $(`#${key}On`); box.checked = data[key]; box.disabled = false; });
     chosen = data.logs;
     selected.clear();
@@ -138,6 +156,7 @@
   document.addEventListener('DOMContentLoaded', async () => {
     $('#sysmonOn').addEventListener('change', (e) => change({ sysmon: e.target.checked }));
     $('#windowsOn').addEventListener('change', (e) => change({ windows: e.target.checked }));
+    $('#colorRows').addEventListener('change', (e) => change({ color_rows: e.target.checked }));
     $('#logSelectAll').addEventListener('change', (e) => {
       const on = e.target.checked;     // each click below changes this box again
       $$('#logList input').forEach((box) => { if (box.checked !== on) box.click(); });

@@ -11,19 +11,39 @@ const TYPE_OPTIONS = [
 ];
 
 const COLUMNS = [
-  { key: 'time', label: 'Time', fixed: true }, { key: 'type', label: 'Type', on: true }, { key: 'process', label: 'Program', on: true },
+  { key: 'time', label: 'Time', fixed: true }, { key: 'log', label: 'Source', on: true }, { key: 'type', label: 'Type', on: true }, { key: 'process', label: 'Program', on: true },
   { key: 'user', label: 'User', on: false }, { key: 'src', label: 'Source address:port', on: true }, { key: 'dst', label: 'Destination address:port', on: true },
   { key: 'proto', label: 'Protocol', on: false }, { key: 'details', label: 'What happened', fixed: true },
 ];
 const FILTER_KEYS = ['view', 'log', 'q', 'type', 'mode', 'at', 'tol', 'from', 'to', 'size'];
 
 /* ---------- columns ---------- */
+function savedColumns() {
+  try { return JSON.parse(safeStorage((s) => s.getItem('eventColumns')) || 'null'); } catch (error) { return null; }
+}
+/* The Source column exists only when Windows logs are on. */
+function availableColumns() { return COLUMNS.filter((c) => c.key !== 'log' || windowsOn()); }
 function visibleColumns() {
-  let saved = null;
-  try { saved = JSON.parse(safeStorage((s) => s.getItem('eventColumns')) || 'null'); } catch (error) { saved = null; }
-  const columns = COLUMNS.filter((c) => c.fixed || (saved && c.key in saved ? saved[c.key] : c.on));
-  if (windowsOn()) columns.splice(1, 0, { key: 'log', label: 'Source', fixed: true });
-  return columns;
+  const saved = savedColumns();
+  return availableColumns().filter((c) => c.fixed || (saved && c.key in saved ? saved[c.key] : c.on));
+}
+
+/* ---------- row colors: one for Sysmon, one for Windows ---------- */
+function rowColors() {
+  const data = $('#filterForm').dataset;
+  const sourceHidden = windowsOn() && !visibleColumns().some((c) => c.key === 'log');
+  // With the Source column hidden, the colored edge stays even when row coloring is off.
+  return { use: windowsOn() && (Boolean(data.colorRows) || sourceHidden), tint: Boolean(data.colorRows), sourceHidden,
+    sysmon: data.sysmonColor, windows: data.windowsColor };
+}
+function renderColorKey() {
+  const key = $('#sourceKey');
+  if (!key) return;
+  const colors = rowColors(), view = currentView();
+  key.hidden = !colors.use;
+  key.replaceChildren(...[['sysmon', 'Sysmon'], ['windows', 'Windows']]
+    .filter(([name]) => view === 'both' || view === name)
+    .map(([name, text]) => h('span', { class: `source-key c-${colors[name]}` }, h('span', { class: 'key-square', 'aria-hidden': 'true' }), text)));
 }
 
 /* ---------- Windows logs: the switch and filter exist only when they are turned on ---------- */
@@ -57,9 +77,9 @@ function saveColumns(map) { safeStorage((s) => s.setItem('eventColumns', JSON.st
 function renderColumnsMenu() {
   const menu = clear($('#columnsMenu'));
   const shown = new Set(visibleColumns().map((c) => c.key));
-  COLUMNS.filter((c) => !c.fixed).forEach((c) => menu.append(h('label', { class: 'menu-check' },
+  availableColumns().filter((c) => !c.fixed).forEach((c) => menu.append(h('label', { class: 'menu-check' },
     h('input', { type: 'checkbox', checked: shown.has(c.key), onChange: (e) => {
-      const map = Object.fromEntries(COLUMNS.filter((x) => !x.fixed).map((x) => [x.key, x.key === c.key ? e.target.checked : shown.has(x.key)]));
+      const map = { ...savedColumns(), ...Object.fromEntries(availableColumns().filter((x) => !x.fixed).map((x) => [x.key, x.key === c.key ? e.target.checked : shown.has(x.key)])) };
       saveColumns(map); renderColumnsMenu(); renderTable(); } }), ` ${c.label}`)));
 }
 
@@ -167,7 +187,7 @@ function showProblem(error) {
 function cellFor(column, event) {
   switch (column.key) {
     case 'time': return h('td', { class: 'event-time' }, formatTime(event.time));
-    case 'log': return h('td', { class: 'nowrap' }, h('span', { class: `badge source-badge ${event.source ? 'is-windows' : ''}` }, event.source ? event.log : 'Sysmon'));
+    case 'log': return h('td', { class: 'nowrap' }, h('span', { class: `badge source-badge ${event.source ? 'is-windows' : ''} c-${event.source ? rowColors().windows : rowColors().sysmon}` }, event.source ? event.log : 'Sysmon'));
     case 'type': return h('td', { class: 'nowrap' }, h('span', { class: 'event-id' }, event.id), ' ', h('span', { class: 'type-name' }, typeName(event)));
     case 'process': return h('td', { class: 'nowrap' }, event.process || '—');
     case 'user': return h('td', { class: 'nowrap' }, event.user || '—');
@@ -182,13 +202,18 @@ function renderTable() {
   const columns = visibleColumns();
   $('#eventHead').replaceChildren(h('tr', null, columns.map((c) => h('th', { scope: 'col' }, c.label.toUpperCase()))));
   const rows = [];
+  const colors = rowColors();
+  renderColorKey();
   if (!state.events.length) {
     const filtered = $('#searchInput').value || hasNarrowFilters();
     rows.push(h('tr', null, h('td', { colspan: columns.length, class: 'empty-cell' },
       filtered ? 'No events match these filters.' : (currentView() === 'sysmon' ? 'No events yet. If Sysmon is installed, use the computer for a moment and press Refresh.' : 'No events in the chosen logs.'))));
   }
   state.events.forEach((event, index) => {
-    const row = h('tr', { tabindex: '0', class: 'clickable-row', 'aria-label': `${event.source ? `${event.log}: ` : ''}${typeName(event)} at ${formatTime(event.time)}. Press Enter for details.` }, columns.map((c) => cellFor(c, event)));
+    const row = h('tr', { tabindex: '0', class: 'clickable-row', 'aria-label': `${windowsOn() ? `${event.source ? event.log : 'Sysmon'}: ` : ''}${typeName(event)} at ${formatTime(event.time)}. Press Enter for details.` }, columns.map((c) => cellFor(c, event)));
+    if (colors.use) row.classList.add('src-row', `c-${event.source ? colors.windows : colors.sysmon}`);
+    if (colors.use && colors.tint) row.classList.add('tinted');
+    if (colors.sourceHidden) row.title = event.source ? event.log : 'Sysmon';
     row.addEventListener('click', () => openDetail(index));
     row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(index); } });
     rows.push(row);

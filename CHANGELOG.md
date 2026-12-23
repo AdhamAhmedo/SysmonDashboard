@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.4.6 - 2026-12-23
+
+Sysmon and Windows events are easier to tell apart.
+
+### Added
+- **Row Colors:** With Windows logs on, Sysmon rows and Windows rows have their own color. A small key next to the event count shows which is which.
+- **Your Colors:** Choose them, or turn row coloring off, in **Settings → Logs → Row colors**.
+
+### Changed
+- **Source Column:** You can now hide it from **Columns** to save space. A colored edge stays on each row, and pointing at a row shows its log.
+
 ## 2.4.5 - 2026-12-23
 
 A clearer Settings page, and an easier way to choose Windows logs.

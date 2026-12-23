@@ -18,6 +18,8 @@ DEFAULT_LOGS = {
                                                                     5001, 5007, 5010, 5012]),
 }
 MAX_LOGS = 20
+# Row colors on the Events page. Each name has a CSS class "c-<name>".
+COLORS = ("blue", "purple", "green", "amber", "teal", "pink", "gray")
 # Starts with a letter or digit, so a name can never be taken as a wevtutil option.
 NAME_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _\-./()]{0,200}")
 
@@ -39,12 +41,17 @@ def _valid(name):
 
 
 def load():
-    settings = {"sysmon": True, "windows": False, "logs": list(DEFAULT_LOGS)}
+    settings = {"sysmon": True, "windows": False, "logs": list(DEFAULT_LOGS),
+                "color_rows": True, "sysmon_color": "blue", "windows_color": "purple"}
     try:
         saved = json.loads(paths.LOG_SOURCES_FILE.read_text(encoding="utf-8"))
         settings["sysmon"] = bool(saved["sysmon"])
         settings["windows"] = bool(saved["windows"])
         settings["logs"] = [name for name in saved["logs"] if _valid(name)][:MAX_LOGS]
+        settings["color_rows"] = bool(saved.get("color_rows", True))     # not in files saved by 2.4.5 and older
+        for key in ("sysmon_color", "windows_color"):
+            if saved.get(key) in COLORS:
+                settings[key] = saved[key]
     except FileNotFoundError:
         pass
     except (OSError, ValueError, KeyError, TypeError) as error:
@@ -54,6 +61,7 @@ def load():
 
 def describe():
     settings = load()
+    settings["colors"] = list(COLORS)
     settings["logs"] = [{"name": name, "label": label(name), "important": name in DEFAULT_LOGS}
                         for name in settings["logs"]]
     return settings
@@ -110,7 +118,14 @@ def _names(value):
 
 def update(changes):
     settings = load()
-    for key in ("sysmon", "windows"):
+    for key in ("sysmon_color", "windows_color"):
+        if key in changes:
+            if changes[key] not in COLORS:
+                raise InputError("Choose one of the listed colors.")
+            settings[key] = changes[key]
+    if settings["sysmon_color"] == settings["windows_color"]:
+        raise InputError("Choose two different colors.")
+    for key in ("sysmon", "windows", "color_rows"):
         if key in changes:
             if not isinstance(changes[key], bool):
                 raise InputError(f"{key} must be true or false.")

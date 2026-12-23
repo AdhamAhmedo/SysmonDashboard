@@ -42,7 +42,7 @@
     <span class="source-problems" id="sourceProblems" role="status"></span>
   </div>
   {% endif %}
-  <form class="filter-toolbar" id="filterForm" data-windows="{{ '1' if sources.windows else '' }}" data-sysmon="{{ '1' if sources.sysmon else '' }}" role="search" aria-label="Filter events">
+  <form class="filter-toolbar" id="filterForm" data-windows="{{ '1' if sources.windows else '' }}" data-sysmon="{{ '1' if sources.sysmon else '' }}" data-color-rows="{{ '1' if sources.color_rows else '' }}" data-sysmon-color="{{ sources.sysmon_color }}" data-windows-color="{{ sources.windows_color }}" role="search" aria-label="Filter events">
     <label class="search-box"><span class="sr-only">Search events</span><span aria-hidden="true">⌕</span>
       <input id="searchInput" type="search" placeholder="Search events…" maxlength="300" autocomplete="off" title="All words must appear. Use “quotes” for an exact phrase. A pasted date and time jumps to that moment."></label>
     <label><span class="sr-only">Event type</span><select class="select-control" id="typeFilter"><option value="">All event types</option></select></label>
@@ -68,7 +68,7 @@
     <progress id="progressBar"></progress><span id="progressText"></span>
     <button class="button button-secondary button-small" id="stopSearch" type="button">Stop</button>
   </div>
-  <div class="result-line"><span class="result-count" id="resultCount" role="status" aria-live="polite">Loading…</span><span id="searchNote" class="hint-inline"></span></div>
+  <div class="result-line"><span class="result-count" id="resultCount" role="status" aria-live="polite">Loading…</span>{% if sources.windows %}<span class="source-keys" id="sourceKey" hidden></span>{% endif %}<span id="searchNote" class="hint-inline"></span></div>
   <div class="table-wrap event-table-wrap" aria-busy="false" id="tableWrap" tabindex="0" role="region" aria-label="Events table">
     <table class="event-table"><caption class="sr-only">Events, newest first</caption>
       <thead id="eventHead"></thead>

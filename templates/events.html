@@ -35,17 +35,14 @@
       {% endfor %}
     </fieldset>
     {% endif %}
-    <label id="logFilterLabel"><span class="sr-only">Windows log</span><select class="select-control" id="logFilter">
-      <option value="">All Windows logs</option>
-      {% for log in sources.logs %}<option value="{{ log.name }}">{{ log.label }}</option>{% endfor %}
-    </select></label>
+    <div id="logFilterLabel"><div id="logFilter" data-all="All Windows logs" data-label="Windows logs" data-options='{{ sources.logs|tojson }}'></div></div>
     <span class="source-problems" id="sourceProblems" role="status"></span>
   </div>
   {% endif %}
   <form class="filter-toolbar" id="filterForm" data-windows="{{ '1' if sources.windows else '' }}" data-sysmon="{{ '1' if sources.sysmon else '' }}" data-color-rows="{{ '1' if sources.color_rows else '' }}" data-sysmon-color="{{ sources.sysmon_color }}" data-windows-color="{{ sources.windows_color }}" role="search" aria-label="Filter events">
     <label class="search-box"><span class="sr-only">Search events</span><span aria-hidden="true">⌕</span>
       <input id="searchInput" type="search" placeholder="Search events…" maxlength="300" autocomplete="off" title="All words must appear. Use “quotes” for an exact phrase. A pasted date and time jumps to that moment."></label>
-    <label><span class="sr-only">Event type</span><select class="select-control" id="typeFilter"><option value="">All event types</option></select></label>
+    <div id="typeFilterBox"><div id="typeFilter" data-all="All event types" data-label="Sysmon event types"></div></div>
     <label><span class="sr-only">Time</span><select class="select-control" id="timeMode">
       <option value="">Any time</option><option value="15">Last 15 minutes</option><option value="60">Last hour</option>
       <option value="1440">Last 24 hours</option><option value="10080">Last 7 days</option>

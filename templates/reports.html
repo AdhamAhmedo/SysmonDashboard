@@ -17,8 +17,8 @@
       <div><label class="field-label" for="exportView">Events from</label>
         <select class="select-control full-width" id="exportView"><option value="">Sysmon and Windows</option><option value="sysmon">Sysmon only</option><option value="windows">Windows only</option></select></div>
       {% endif %}
-      <div id="exportLogField"><label class="field-label" for="exportLog">Windows log</label>
-        <select class="select-control full-width" id="exportLog"><option value="">All Windows logs</option>{% for log in sources.logs %}<option value="{{ log.name }}">{{ log.label }}</option>{% endfor %}</select></div>
+      <div id="exportLogField"><span class="field-label">Windows logs</span>
+        <div id="exportLog" data-all="All Windows logs" data-label="Windows logs" data-options='{{ sources.logs|tojson }}'></div></div>
     </div>
     {% endif %}
     <div class="two-fields">
@@ -32,8 +32,8 @@
       <div><label class="field-label" for="exportTo">To (optional)</label><input class="text-control full-width" id="exportTo" type="datetime-local" step="1"></div>
     </div>
     <div id="exportTypeField">
-      <label class="field-label" for="exportType">Sysmon event type</label>
-      <select class="select-control full-width" id="exportType"><option value="">All event types</option></select>
+      <span class="field-label">Sysmon event types</span>
+      <div id="exportType" data-all="All event types" data-label="Sysmon event types"></div>
     </div>
 
     <label class="privacy-check"><input type="checkbox" id="exportDetails">

@@ -341,6 +341,42 @@ function initNavigation() {
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { if (!menu.hidden) close(true); if (links) { links.classList.remove('open'); } } });
 }
 
+/* A closed button that opens a list of checkboxes: choose none (= everything) or several. */
+function multiPicker(host) {
+  if (!host) return null;
+  const summary = h('summary', { class: 'select-control' });
+  const menu = h('div', { class: 'multi-menu' });
+  const details = h('details', { class: 'multi' }, summary, menu);
+  const boxes = () => $$('input', menu);
+  const values = () => boxes().filter((b) => b.checked).map((b) => b.value);
+  const label = () => {
+    const chosen = boxes().filter((b) => b.checked);
+    summary.textContent = !chosen.length ? host.dataset.all : (chosen.length === 1 ? chosen[0].parentNode.textContent : `${chosen.length} chosen`);
+    summary.setAttribute('aria-label', `${host.dataset.label}: ${summary.textContent}`);
+  };
+  const changed = () => { label(); host.dispatchEvent(new Event('change')); };
+  host.replaceChildren(details);
+  document.addEventListener('click', (e) => { if (!host.contains(e.target)) details.open = false; });
+  host.addEventListener('keydown', (e) => { if (e.key === 'Escape' && details.open) { details.open = false; summary.focus(); e.stopPropagation(); } });
+  label();
+  return {
+    values,
+    setOptions(options) {
+      menu.replaceChildren(h('button', { class: 'button button-ghost button-small', type: 'button', onClick: () => { boxes().forEach((b) => { b.checked = false; }); changed(); } }, 'Clear'),
+        ...options.map((o) => h('label', null, h('input', { type: 'checkbox', value: o.value, onChange: changed }), h('span', null, o.label))));
+      label();
+    },
+    set(list) { boxes().forEach((b) => { b.checked = list.includes(b.value); }); label(); },
+  };
+}
+/* "category:x" and "event_id:n" choices as request parameters. */
+function addTypeParams(params, values) {
+  const groups = {};
+  values.forEach((v) => { const [key, value] = v.split(':'); if (value) (groups[key] = groups[key] || []).push(value); });
+  Object.entries(groups).forEach(([key, list]) => params.set(key, list.join(',')));
+  return params;
+}
+
 async function refreshGlobalStatus() {
   const dot = $('#globalStatusDot');
   const text = $('#globalStatusText');
@@ -351,7 +387,8 @@ async function refreshGlobalStatus() {
       running: ['online', 'Sysmon running'], stopped: ['offline', 'Sysmon stopped'],
       not_installed: ['offline', 'Sysmon not installed'], unsupported: ['', 'Windows required'],
     };
-    const [cls, label] = states[status.state] || ['', 'Status unknown'];
+    // With Sysmon turned off, the light only says that the dashboard itself works.
+    const [cls, label] = status.in_use === false ? ['online', 'Dashboard running'] : (states[status.state] || ['', 'Status unknown']);
     dot.className = `status-dot ${cls}`;
     text.textContent = label;
   } catch (error) {

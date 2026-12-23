@@ -96,6 +96,26 @@ function renderActivity(summary, eventsError, mixed) {
   }
 }
 
+/* Show only the parts that belong to the chosen sources. */
+function renderSources(data) {
+  const shown = { sysmon: data.sysmon_shown, windows: Boolean(data.windows) };
+  $$('[data-for]').forEach((part) => { part.hidden = !shown[part.dataset.for]; });
+  $('.stat-grid').classList.toggle('six', shown.sysmon && shown.windows);
+  if (!shown.windows) return;
+  const { logs, day_cap: cap } = data.windows;
+  const readable = logs.filter((log) => !log.problem);
+  $('.windows-panel').classList.toggle('wide', shown.sysmon);
+  $('#statWinLogs').textContent = `${readable.length} of ${logs.length}`;
+  $('#statWinLogsFoot').textContent = readable.length === logs.length ? 'All can be read' : 'Some cannot be read';
+  const total = readable.reduce((sum, log) => sum + log.day, 0);
+  $('#statWinDay').textContent = `${readable.some((log) => log.day >= cap) ? '≥ ' : ''}${formatNumber(total)}`;
+  clear($('#windowsLogs')).append(...logs.map((log) => h('tr', null,
+    h('td', null, h('a', { class: 'text-link', href: `/events?view=windows&log=${encodeURIComponent(log.name)}` }, log.label)),
+    h('td', null, log.problem ? '—' : `${log.day >= cap ? '≥ ' : ''}${formatNumber(log.day)}`),
+    h('td', { class: log.problem ? 'source-problems' : 'event-time' }, log.problem || (log.latest ? formatTime(log.latest) : 'No events')))));
+  if (!logs.length) $('#windowsLogs').append(h('tr', null, h('td', { colspan: 3, class: 'empty-cell' }, 'No logs chosen.')));
+}
+
 function renderSysmon(sysmon, applied) {
   const states = {
     running: ['online', 'Sysmon is running'], stopped: ['offline', 'Sysmon is stopped'],
@@ -156,6 +176,7 @@ async function load() {
     const data = await api(`/api/dashboard/overview${view === 'sysmon' || view === 'windows' ? `?view=${view}` : ''}`);
     $('#sourceProblems').textContent = (data.problems || []).join(' ');
     setupGuide(data.sysmon, data.events_error);
+    renderSources(data);
     renderStats(data);
     renderActivity(data.summary, data.events_error, data.mixed);
     renderSysmon(data.sysmon, data.applied);

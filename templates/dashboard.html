@@ -20,8 +20,12 @@
 <p class="source-problems" id="sourceProblems" role="status"></p>
 
 <section class="stat-grid" aria-label="Summary">
-  <article class="stat-card"><div class="stat-top"><span>Sysmon</span><span class="stat-symbol blue" aria-hidden="true">◉</span></div><div class="stat-value" id="statSysmon">—</div><div class="stat-foot" id="statSysmonFoot">&nbsp;</div></article>
-  <article class="stat-card"><div class="stat-top"><span>{{ 'Events in the Sysmon log' if sources.windows else 'Events in the log' }}</span><span class="stat-symbol cyan" aria-hidden="true">≋</span></div><div class="stat-value" id="statLog">—</div><div class="stat-foot" id="statLogFoot">&nbsp;</div></article>
+  <article class="stat-card" data-for="sysmon"><div class="stat-top"><span>Sysmon</span><span class="stat-symbol blue" aria-hidden="true">◉</span></div><div class="stat-value" id="statSysmon">—</div><div class="stat-foot" id="statSysmonFoot">&nbsp;</div></article>
+  <article class="stat-card" data-for="sysmon"><div class="stat-top"><span>{{ 'Events in the Sysmon log' if sources.windows else 'Events in the log' }}</span><span class="stat-symbol cyan" aria-hidden="true">≋</span></div><div class="stat-value" id="statLog">—</div><div class="stat-foot" id="statLogFoot">&nbsp;</div></article>
+  {% if sources.windows %}
+  <article class="stat-card" data-for="windows" hidden><div class="stat-top"><span>Windows logs</span><span class="stat-symbol violet" aria-hidden="true">▤</span></div><div class="stat-value" id="statWinLogs">—</div><div class="stat-foot" id="statWinLogsFoot">&nbsp;</div></article>
+  <article class="stat-card" data-for="windows" hidden><div class="stat-top"><span>Windows events</span><span class="stat-symbol cyan" aria-hidden="true">≋</span></div><div class="stat-value" id="statWinDay">—</div><div class="stat-foot">In the last 24 hours</div></article>
+  {% endif %}
   <article class="stat-card"><div class="stat-top"><span>Alerts</span><span class="stat-symbol violet" aria-hidden="true">◎</span></div><div class="stat-value" id="statAlerts">—</div><div class="stat-foot" id="statAlertsFoot">&nbsp;</div></article>
   <article class="stat-card"><div class="stat-top"><span>Background monitor</span><span class="stat-symbol" aria-hidden="true">⟳</span></div><div class="stat-value" id="statMonitor">—</div><div class="stat-foot" id="statMonitorFoot">&nbsp;</div></article>
 </section>
@@ -31,12 +35,23 @@
     <div class="panel-heading"><div><h2 id="activityTitle">Activity by type</h2><p class="muted" id="activityNote"></p></div><span class="panel-tag" id="activityTag"></span></div>
     <div class="distribution-list" id="activityBars"></div>
   </article>
-  <article class="panel sysmon-panel">
+  <article class="panel sysmon-panel" data-for="sysmon">
     <div class="panel-heading"><div><h2>Sysmon</h2></div></div>
     <div class="service-state"><span class="service-orb" id="serviceOrb" aria-hidden="true">◉</span><div><strong id="serviceTitle">Checking…</strong><small id="serviceText"></small></div></div>
     <div class="service-details" id="serviceDetails"></div>
     <a class="text-link" href="/settings">Open Configuration <span aria-hidden="true">→</span></a>
   </article>
+  {% if sources.windows %}
+  <article class="panel windows-panel" data-for="windows" hidden>
+    <div class="panel-heading"><div><h2>Windows logs</h2></div><a class="text-link" href="/preferences#logs">Choose logs <span aria-hidden="true">→</span></a></div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Windows logs">
+      <table><caption class="sr-only">Windows logs</caption>
+        <thead><tr><th scope="col">LOG</th><th scope="col">LAST 24 HOURS</th><th scope="col">LATEST EVENT</th></tr></thead>
+        <tbody id="windowsLogs"></tbody>
+      </table>
+    </div>
+  </article>
+  {% endif %}
 </section>
 
 <section class="dashboard-grid">

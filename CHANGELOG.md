@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.4.8 - 2026-12-23
+
+Choose several things at once, and an Overview that follows your sources.
+
+### Added
+- **Several Choices:** Pick more than one Sysmon event type and more than one Windows log, on **Events** and **Export**.
+- **Windows on Overview:** Each log now shows its events in the last 24 hours, its latest event and whether it can be read.
+
+### Changed
+- **Overview:** Sysmon cards appear only when Sysmon is part of the view. With Sysmon turned off, the top light says **Dashboard running**.
+- **Export and Events:** Event types stay available when Windows logs are included. They apply to Sysmon events only.
+- **Log Filter:** With **Both** selected, choosing Windows logs no longer hides Sysmon.
+- **Look:** A smoother Sysmon / Windows switch and lighter row colors.
+
+### Fixed
+- Time text on a highlighted colored row is easy to read again.
+
 ## 2.4.7 - 2026-12-23
 
 Overview and Export can now use Windows logs too.

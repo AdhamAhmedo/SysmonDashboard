@@ -29,12 +29,10 @@ def export_events():
     ids, since, until = event_filters()
 
     sources = combined_events.choose(request.args.get("view"), request.args.get("log"))
-    if ids and combined_events.SYSMON in sources:       # event types belong to Sysmon
-        sources = [combined_events.SYSMON]
     mixed, skipped = sources != [combined_events.SYSMON], []
     if mixed:
         sources, skipped = combined_events.readable(sources)
-        iterator = combined_events.iterate(sources, limit=LIMITS[limit_key], since=since, until=until)
+        iterator = combined_events.iterate(sources, limit=LIMITS[limit_key], since=since, until=until, types=ids)
     else:
         iterator = event_service.iter_events(limit=LIMITS[limit_key], ids=ids, since=since, until=until)
     first = next(iterator, None)  # reads the first page now so errors become a clean JSON message

@@ -40,6 +40,8 @@ def overview():
     }
     sources = combined_events.choose(request.args.get("view"))
     payload["mixed"] = sources != [combined_events.SYSMON]
+    payload["sysmon_shown"] = combined_events.SYSMON in sources
+    payload["windows"] = combined_events.windows_overview(sources) if set(sources) - {combined_events.SYSMON} else None
     try:
         if payload["mixed"]:
             payload["summary"] = combined_events.summary(sources)

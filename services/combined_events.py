@@ -5,6 +5,7 @@ A source is ``"sysmon"`` or the name of a Windows log.
 """
 import heapq
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 
 from services import event_service as events
 from services import log_sources, windows_events
@@ -13,17 +14,23 @@ from utils.timeparse import parse_time
 from utils.validators import InputError
 
 SYSMON = "sysmon"
+DAY_CAP = 1000
 
 
 def choose(view=None, log=None):
-    """The sources to read, from the settings and the choice made on the page."""
+    """The sources to read, from the settings and the choices made on the page.
+
+    ``log`` narrows the Windows logs (one name, or several separated by commas). Sysmon stays
+    unless the view is Windows only.
+    """
     settings = log_sources.load()
     sysmon = [SYSMON] if settings["sysmon"] else []
     windows = list(settings["logs"]) if settings["windows"] else []
     if log:
-        if log not in windows:
+        chosen = [name for name in log.split(",") if name]
+        if any(name not in windows for name in chosen):
             raise InputError("That log is not turned on.")
-        return [log]
+        windows = chosen
     if view == "sysmon" and sysmon:
         return sysmon
     if view == "windows" and settings["windows"]:
@@ -45,10 +52,10 @@ def _convert(event, source):
     return windows_events.apply(event, source, log_sources.label(source))
 
 
-def _stream(source, before, size, since, until):
+def _stream(source, before, size, since, until, types=None):
     """(event, source) newest first, read in batches only as far as the caller goes."""
     channel = None if source == SYSMON else source
-    ids = None if source == SYSMON else log_sources.important_ids(source)
+    ids = types if source == SYSMON else log_sources.important_ids(source)     # types are Sysmon's
     cursor = before
     while True:
         batch = events.query_range(ids=ids, before=cursor, count=size, time_from=since, time_to=until,
@@ -69,13 +76,13 @@ def _moment(item):
     return moment.timestamp() if moment else 0.0
 
 
-def _merged(sources, cursor, size, since, until, problems):
+def _merged(sources, cursor, size, since, until, problems, types=None):
     """All sources as one newest-first stream. A log that cannot be read is reported and left out."""
     errors = []
 
     def safe(source):
         try:
-            yield from _stream(source, cursor.get(source), size, since, until)
+            yield from _stream(source, cursor.get(source), size, since, until, types)
         except events.EventLogError as error:
             errors.append(error)
             problems.append(_problem(source, error))
@@ -85,12 +92,12 @@ def _merged(sources, cursor, size, since, until, problems):
         raise events.EventLogError(" ".join(problems), errors[0].kind)
 
 
-def search(sources, text=None, since=None, until=None, limit=100, cursor=None):
+def search(sources, text=None, since=None, until=None, limit=100, cursor=None, types=None):
     terms = events.parse_search_terms(text)
     size = events.PAGE_BATCH if terms else limit + 1
     position = dict(cursor or {})
     matches, problems, scanned, more, capped = [], [], 0, False, False
-    for event, source in _merged(sources, position, size, since, until, problems):
+    for event, source in _merged(sources, position, size, since, until, problems, types):
         if len(matches) >= limit:
             more = True
             break
@@ -120,24 +127,24 @@ def readable(sources):
     return ok, problems
 
 
-def iterate(sources, limit=None, since=None, until=None):
+def iterate(sources, limit=None, since=None, until=None, types=None):
     """Events from the sources, newest first, for exports."""
     remaining = events.EXPORT_CAP if limit is None else min(int(limit), events.EXPORT_CAP)
-    for event, _ in _merged(sources, {}, min(events.PAGE_BATCH, remaining), since, until, []):
+    for event, _ in _merged(sources, {}, min(events.PAGE_BATCH, remaining), since, until, [], types):
         if remaining <= 0:
             return
         yield event
         remaining -= 1
 
 
-def summary(sources, since=None, until=None):
+def summary(sources, since=None, until=None, types=None):
     """Counts over time for the chart on the Events page."""
     sample = events.SUMMARY_SAMPLE
     stamp = lambda m: m.replace(microsecond=0).isoformat() if m else None  # noqa: E731
 
     def compute():
         problems, found = [], []
-        for event, _ in _merged(sources, {}, min(events.PAGE_BATCH, sample), since, until, problems):
+        for event, _ in _merged(sources, {}, min(events.PAGE_BATCH, sample), since, until, problems, types):
             found.append(event)
             if len(found) >= sample:
                 break
@@ -148,10 +155,33 @@ def summary(sources, since=None, until=None):
                 "timeline": timeline, "bucket_seconds": width, "range_start": stamp(since),
                 "range_end": stamp(until), "problems": problems}
 
-    return cached(("combined", tuple(sources), stamp(since), stamp(until)), events.SUMMARY_TTL, compute)
+    return cached(("combined", tuple(sources), tuple(types or ()), stamp(since), stamp(until)), events.SUMMARY_TTL, compute)
 
 
 def get_event(record_id, log):
     """One Windows event with all its details. Only logs that are turned on can be read."""
     choose(log=log)
     return _convert(events.get_event(record_id, channel=log), log)
+
+
+def windows_overview(sources):
+    """For the Overview: each chosen Windows log, its events in the last day, its newest event."""
+    logs = [source for source in sources if source != SYSMON]
+
+    def compute():
+        since = datetime.now(timezone.utc) - timedelta(days=1)
+        rows = []
+        for channel in logs:
+            row = {"name": channel, "label": log_sources.label(channel), "day": 0, "latest": None, "problem": ""}
+            ids = log_sources.important_ids(channel)
+            try:
+                newest = events.query_range(ids=ids, count=1, channel=channel)
+                row["latest"] = newest[0]["time"] if newest else None
+                day = events.query_range(ids=ids, count=DAY_CAP, time_from=since, channel=channel)
+                row["day"] = sum(1 for event in day if not events._outside(event, since, None)[1])
+            except events.EventLogError as error:
+                row["problem"] = _problem(channel, error).split(": ", 1)[1]
+            rows.append(row)
+        return {"logs": rows, "day_cap": DAY_CAP}
+
+    return cached(("windows-overview", tuple(logs)), events.SUMMARY_TTL, compute)

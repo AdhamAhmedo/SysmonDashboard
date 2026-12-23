@@ -17,6 +17,10 @@ const COLUMNS = [
 ];
 const FILTER_KEYS = ['view', 'log', 'q', 'type', 'mode', 'at', 'tol', 'from', 'to', 'size'];
 
+let typePicker = null;
+let logPicker = null;     // only when Windows logs are on
+const split = (text) => (text ? text.split(',') : []);
+
 /* ---------- columns ---------- */
 function savedColumns() {
   try { return JSON.parse(safeStorage((s) => s.getItem('eventColumns')) || 'null'); } catch (error) { return null; }
@@ -57,9 +61,9 @@ function currentView() {
 function showSourceInputs() {
   const view = currentView();
   if (windowsOn()) $('#logFilterLabel').hidden = view === 'sysmon';
-  if (windowsOn() && view === 'sysmon') $('#logFilter').value = '';
-  if (view !== 'sysmon') $('#typeFilter').value = '';       // event types belong to Sysmon
-  $('#typeFilter').closest('label').hidden = view !== 'sysmon';
+  if (logPicker && view === 'sysmon') logPicker.set([]);
+  if (view === 'windows') typePicker.set([]);       // event types belong to Sysmon
+  $('#typeFilterBox').hidden = view === 'windows';
 }
 function showSourceProblems(problems) {
   if (windowsOn()) $('#sourceProblems').textContent = (problems || []).join(' ');
@@ -87,8 +91,9 @@ function renderColumnsMenu() {
 function readFilters() {
   const view = currentView();
   return {
-    view: windowsOn() && view !== 'both' ? view : '', log: windowsOn() ? $('#logFilter').value : '',
-    q: $('#searchInput').value.trim(), type: $('#typeFilter').value, mode: $('#timeMode').value,
+    // With a type chosen, "both" is written out: a link with only a type means Sysmon.
+    view: windowsOn() && (view !== 'both' || typePicker.values().length) ? view : '', log: logPicker ? logPicker.values().join(',') : '',
+    q: $('#searchInput').value.trim(), type: typePicker.values().join(','), mode: $('#timeMode').value,
     at: localInputToIso($('#atTime').value), tol: $('#atTol').value,
     from: localInputToIso($('#fromTime').value), to: localInputToIso($('#toTime').value), size: $('#pageSize').value,
   };
@@ -99,10 +104,10 @@ function writeFilters(f) {
     const view = f.view || (f.type ? 'sysmon' : '');       // a link with an event type is about Sysmon
     const radio = $(`input[name="sourceView"][value="${view === 'sysmon' || view === 'windows' ? view : 'both'}"]`);
     if (radio) radio.checked = true;
-    $('#logFilter').value = [...$('#logFilter').options].some((o) => o.value === f.log) ? f.log : '';
+    logPicker.set(split(f.log));
   }
   $('#searchInput').value = f.q || '';
-  $('#typeFilter').value = f.type || '';
+  typePicker.set(split(f.type));
   $('#timeMode').value = f.mode || '';
   $('#atTime').value = f.at ? toLocalInput(new Date(f.at)) : '';
   $('#atTol').value = f.tol || '0';
@@ -154,8 +159,7 @@ function timeParams(params, f) {
 }
 
 function typeParams(params, f) {
-  if (f.type) { const [key, value] = f.type.split(':'); params.set(key, value); }
-  return params;
+  return addTypeParams(params, split(f.type));
 }
 
 function hasNarrowFilters(f = readFilters()) { return Boolean(f.type || f.mode); }
@@ -389,12 +393,14 @@ async function openFromUrl(params) {
 
 document.addEventListener('DOMContentLoaded', () => {
   const deepLink = new URLSearchParams(location.search);     // read before syncUrl() rewrites the address bar
-  const select = $('#typeFilter');
-  TYPE_OPTIONS.forEach((o) => select.append(h('option', { value: o.value }, o.label)));
+  typePicker = multiPicker($('#typeFilter'));
+  typePicker.setOptions(TYPE_OPTIONS);
+  logPicker = multiPicker($('#logFilter'));
+  if (logPicker) logPicker.setOptions(JSON.parse($('#logFilter').dataset.options).map((log) => ({ value: log.name, label: log.label })));
   renderColumnsMenu();
   restoreFilters();
   renderTable();
-  $$('input[name="sourceView"]').concat(windowsOn() ? [$('#logFilter')] : []).forEach((input) => input.addEventListener('change', () => { showSourceInputs(); startOver(); }));
+  $$('input[name="sourceView"]').concat(logPicker ? [$('#logFilter')] : []).forEach((input) => input.addEventListener('change', () => { showSourceInputs(); startOver(); }));
   $('#filterForm').addEventListener('submit', (e) => { e.preventDefault(); startOver(); });
   ['typeFilter', 'pageSize', 'atTime', 'atTol', 'fromTime', 'toTime'].forEach((id) => $(`#${id}`).addEventListener('change', startOver));
   $('#timeMode').addEventListener('change', () => { showTimeInputs(); if (!['around', 'custom'].includes($('#timeMode').value) || $('#atTime').value || $('#fromTime').value) startOver(); });

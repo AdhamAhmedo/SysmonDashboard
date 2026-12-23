@@ -50,20 +50,24 @@ def _time_param(name):
     return moment
 
 
+MAX_TYPES = 18
+
+
 def event_filters():
     """Shared event filters: (event ids, earliest time, latest time).
 
     Time filters: ``from`` / ``to`` (exact, ISO 8601, UTC) or ``since_minutes`` (a relative window).
     """
-    category = request.args.get("category", "").strip()
-    event_id = parse_int(request.args.get("event_id"), "event_id", None, 1, 255)
-    ids = None
-    if category:
+    wanted = []
+    for category in filter(None, request.args.get("category", "").strip().split(",")):
         if category not in schema.CATEGORIES:
             raise InputError("Unknown event category.")
-        ids = schema.CATEGORIES[category]["ids"]
-    if event_id is not None:
-        ids = [event_id]
+        wanted += schema.CATEGORIES[category]["ids"]
+    for number in filter(None, request.args.get("event_id", "").split(",")):
+        wanted.append(parse_int(number, "event_id", None, 1, 255))
+    ids = sorted(set(wanted)) or None
+    if ids and len(ids) > MAX_TYPES:     # Windows rejects long event queries
+        raise InputError(f"Choose no more than {MAX_TYPES} event types.")
     since, until = _time_param("from"), _time_param("to")
     if since is None:
         minutes = parse_int(request.args.get("since_minutes"), "since_minutes", None, 1, 525600)

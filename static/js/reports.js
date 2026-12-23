@@ -8,24 +8,26 @@ function exportView() {
   if (!box) return 'sysmon';
   return box.dataset.sysmon ? ($('#exportView').value || 'both') : 'windows';
 }
+let typePicker = null;
+let logPicker = null;
+
 function showSourceFields() {
   const view = exportView();
-  $('#exportTypeField').hidden = view !== 'sysmon';
-  if (view !== 'sysmon') $('#exportType').value = '';
+  $('#exportTypeField').hidden = view === 'windows';
+  if (view === 'windows') typePicker.set([]);
   if ($('#exportSources')) {
     $('#exportLogField').hidden = view === 'sysmon';
-    if (view === 'sysmon') $('#exportLog').value = '';
+    if (view === 'sysmon') logPicker.set([]);
   }
   updatePrivacyNote();
 }
 
 function exportUrl() {
   const params = new URLSearchParams({ format: selectedFormat(), limit: $('#exportLimit').value, details: String($('#exportDetails').checked) });
-  const type = $('#exportType').value;
-  if (type) { const [key, value] = type.split(':'); params.set(key, value); }
+  addTypeParams(params, typePicker.values());
   const view = exportView();
   if ($('#exportSources') && view !== 'both') params.set('view', view);
-  if ($('#exportSources') && $('#exportLog').value) params.set('log', $('#exportLog').value);
+  if (logPicker && logPicker.values().length) params.set('log', logPicker.values().join(','));
   const from = localInputToIso($('#exportFrom').value);
   const to = localInputToIso($('#exportTo').value, true);
   if (from) params.set('from', from);
@@ -69,12 +71,13 @@ async function download(event) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  const type = $('#exportType');
-  [...Object.entries(CATEGORY_LABELS).map(([v, l]) => [`category:${v}`, `Group: ${l}`]),
-   ...Object.entries(EVENT_NAMES).map(([id, n]) => [`event_id:${id}`, `${id} · ${n}`])]
-    .forEach(([value, label]) => type.append(h('option', { value }, label)));
+  typePicker = multiPicker($('#exportType'));
+  typePicker.setOptions([...Object.entries(CATEGORY_LABELS).map(([v, l]) => ({ value: `category:${v}`, label: `Group: ${l}` })),
+    ...Object.entries(EVENT_NAMES).map(([id, n]) => ({ value: `event_id:${id}`, label: `${id} · ${n}` }))]);
+  logPicker = multiPicker($('#exportLog'));
+  if (logPicker) logPicker.setOptions(JSON.parse($('#exportLog').dataset.options).map((log) => ({ value: log.name, label: log.label })));
   $('#exportDetails').addEventListener('change', updatePrivacyNote);
   $('#exportForm').addEventListener('submit', download);
-  ['#exportView', '#exportLog'].forEach((id) => { if ($(id)) $(id).addEventListener('change', showSourceFields); });
+  if ($('#exportView')) $('#exportView').addEventListener('change', showSourceFields);
   showSourceFields();
 });

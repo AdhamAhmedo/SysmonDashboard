@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, render_template, request
 
 from routes.common import api, api_error, json_body
-from services import config_service, sysmon_schema, sysmon_service
+from services import config_service, log_sources, sysmon_schema, sysmon_service
 from services.config_service import ConfigError
 
 settings_bp = Blueprint("settings", __name__)
@@ -167,7 +167,7 @@ def delete():
 @settings_bp.route("/api/settings/sysmon-status")
 @api
 def sysmon_status():
-    return jsonify({"success": True, **sysmon_service.get_sysmon_status()})
+    return jsonify({"success": True, **sysmon_service.get_sysmon_status(), "in_use": log_sources.load()["sysmon"]})
 
 
 @settings_bp.route("/api/settings/apply", methods=["POST"])

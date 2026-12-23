@@ -7,12 +7,9 @@ from services import combined_events, event_service, log_sources
 from utils.validators import InputError, parse_int
 
 
-def _sources(ids):
-    """The logs this request reads. Sysmon event types only exist in Sysmon."""
-    sources = combined_events.choose(request.args.get("view"), request.args.get("log"))
-    if ids and combined_events.SYSMON in sources:
-        return [combined_events.SYSMON]
-    return sources
+def _sources():
+    """The logs this request reads."""
+    return combined_events.choose(request.args.get("view"), request.args.get("log"))
 
 
 def _cursor():
@@ -37,13 +34,13 @@ def list_events():
     before = parse_int(request.args.get("before"), "before", None, 1)
     ids, since, until = event_filters()
     text = request.args.get("q", "").strip()[:200]
-    sources = _sources(ids)
+    sources = _sources()
     if sources == [combined_events.SYSMON]:
         result = event_service.search_events(ids=ids, text=text or None, since=since,
                                              before=before, limit=limit, until=until)
     else:
         result = combined_events.search(sources, text=text or None, since=since, until=until,
-                                        limit=limit, cursor=_cursor())
+                                        limit=limit, cursor=_cursor(), types=ids)
     return jsonify({"success": True, **result})
 
 
@@ -51,9 +48,9 @@ def list_events():
 @api
 def events_summary():
     ids, since, until = event_filters()
-    sources = _sources(ids)
+    sources = _sources()
     if sources != [combined_events.SYSMON]:
-        return jsonify({"success": True, **combined_events.summary(sources, since=since, until=until), "log": None})
+        return jsonify({"success": True, **combined_events.summary(sources, since=since, until=until, types=ids), "log": None})
     return jsonify({"success": True, **event_service.get_summary(ids=ids, since=since, until=until),
                     "log": event_service.get_log_info()})
 

@@ -65,6 +65,49 @@ def installed():
     return sorted({line.strip() for line in output.splitlines() if _valid(line.strip())}, key=str.casefold)
 
 
+def _problem(name, reason, steps):
+    return {"name": name, "label": label(name), "reason": reason, "steps": steps}
+
+
+def check(name):
+    """Try to read one log. Returns (problem, note); both None when the log works."""
+    try:
+        info = event_service._run_wevtutil(["gl", name], timeout=20)
+    except event_service.EventLogError:
+        info = ""
+    try:
+        event_service._run_wevtutil(["qe", name, "/c:1", "/rd:true", "/f:xml"], timeout=20)
+    except event_service.EventLogError as error:
+        test = f'To see the message from Windows, run this in an administrator Command Prompt: wevtutil qe "{name}" /c:1 /rd:true /f:text'
+        if error.kind == "access_denied":
+            return _problem(name, "No permission to read this log.",
+                            ["Close the dashboard and start it with Run as administrator.", "Then add the log again."]), None
+        if error.kind == "not_found":
+            return _problem(name, "This log is not on this computer.",
+                            ["Open Event Viewer and check that the log is still listed."]), None
+        if re.search(r"(?im)^type:\s*(analytic|debug)\b", info):
+            return _problem(name, "This is an Analytic or Debug log. Windows cannot show it newest first, so the dashboard cannot read it.",
+                            ["To read it, use Event Viewer: View, then Show Analytic and Debug Logs.",
+                             "A related log ending in Operational or Admin can usually be added instead."]), None
+        return _problem(name, "Windows could not read this log.", [test, "Open the log in Event Viewer to check that it opens there."]), None
+    if re.search(r"(?im)^enabled:\s*false\b", info):
+        return None, _problem(name, "This log is turned off in Windows, so it gets no new events.",
+                              ["To turn it on: in Event Viewer, right-click the log and choose Enable Log."])
+    return None, None
+
+
+def status():
+    """Problems with the logs already chosen."""
+    return [problem or note for problem, note in map(check, load()["logs"]) if problem or note]
+
+
+def _names(value):
+    names = value if isinstance(value, list) else [value]
+    if not names or len(names) > 100 or not all(isinstance(n, str) for n in names):
+        raise InputError("Choose one or more logs.")
+    return list(dict.fromkeys(names))
+
+
 def update(changes):
     settings = load()
     for key in ("sysmon", "windows"):
@@ -74,16 +117,32 @@ def update(changes):
             settings[key] = changes[key]
     if not settings["sysmon"] and not settings["windows"]:
         raise InputError("Keep Sysmon or Windows logs on.")
+    added, failed, notes = [], [], []
     if "remove" in changes:
-        settings["logs"] = [name for name in settings["logs"] if name != changes["remove"]]
+        remove = set(_names(changes["remove"]))
+        settings["logs"] = [name for name in settings["logs"] if name not in remove]
     if "add" in changes:
-        name = changes["add"]
-        if not _valid(name) or (name not in DEFAULT_LOGS and name not in installed()):
-            raise InputError("That log was not found on this computer.")
-        if name not in settings["logs"]:
-            if len(settings["logs"]) >= MAX_LOGS:
-                raise InputError(f"No more than {MAX_LOGS} Windows logs can be read.")
-            settings["logs"].append(name)
+        available = None
+        for name in _names(changes["add"]):
+            if name in settings["logs"]:
+                continue
+            if available is None:
+                available = set(installed())
+            if not _valid(name) or name not in available:
+                failed.append(_problem(name, "This log is not on this computer.",
+                                       ["Open Event Viewer and check that the log is still listed."]))
+            elif len(settings["logs"]) >= MAX_LOGS:
+                failed.append(_problem(name, f"No more than {MAX_LOGS} Windows logs can be read.",
+                                       ["Remove a log you do not need, then add this one."]))
+            else:
+                problem, note = check(name)
+                if problem:
+                    failed.append(problem)
+                    continue
+                settings["logs"].append(name)
+                added.append(label(name))
+                if note:
+                    notes.append(note)
     paths.ensure_project_directories()
     paths.atomic_write_text(paths.LOG_SOURCES_FILE, json.dumps(settings, indent=2))
-    return describe()
+    return {**describe(), "added": added, "failed": failed, "notes": notes}

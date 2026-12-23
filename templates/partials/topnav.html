@@ -7,7 +7,6 @@
     <a href="{{ url_for('alerts.alerts_page') }}" class="{% if active_page == 'alerts' %}active{% endif %}" {% if active_page == 'alerts' %}aria-current="page"{% endif %}>Alerts</a>
     <a href="{{ url_for('settings.settings_page') }}" class="{% if active_page == 'settings' %}active{% endif %}" {% if active_page == 'settings' %}aria-current="page"{% endif %}>Configuration</a>
     <a href="{{ url_for('reports.reports_page') }}" class="{% if active_page == 'reports' %}active{% endif %}" {% if active_page == 'reports' %}aria-current="page"{% endif %}>Export</a>
-    <a href="{{ url_for('preferences.preferences_page') }}" class="{% if active_page == 'preferences' %}active{% endif %}" {% if active_page == 'preferences' %}aria-current="page"{% endif %}>Settings</a>
   </nav>
   <div class="nav-actions">
     <div class="update-wrap">
@@ -16,14 +15,11 @@
     </div>
     <div class="top-status" title="Sysmon status"><span class="status-dot" id="globalStatusDot"></span><span id="globalStatusText" role="status">Checking…</span></div>
     <div class="menu-wrap">
-      <button class="menu-button" id="helpButton" type="button" aria-label="Help and about" aria-haspopup="true" aria-expanded="false" aria-controls="helpMenu">⋯</button>
+      <button class="menu-button" id="helpButton" type="button" aria-label="Settings and help" aria-haspopup="true" aria-expanded="false" aria-controls="helpMenu">⋯</button>
       <div class="menu-popover" id="helpMenu" hidden>
-        <a href="{{ url_for('dashboard.help_page') }}#{{ active_page }}">How to use this page</a>
-        <a href="{{ url_for('dashboard.help_page') }}#faq">Questions and answers</a>
-        <a href="{{ url_for('dashboard.help_page') }}#glossary">Glossary</a>
-        <a href="{{ url_for('dashboard.help_page') }}#troubleshooting">Troubleshooting</a>
+        <a href="{{ url_for('preferences.preferences_page') }}#general">Settings</a>
+        <a href="{{ url_for('preferences.preferences_page') }}#{{ 'help' if active_page == 'preferences' else active_page }}">Help</a>
         <hr>
-        <a href="{{ url_for('dashboard.help_page') }}#about">About and privacy</a>
         <small>Version {{ app_version }} · local only</small>
       </div>
     </div>

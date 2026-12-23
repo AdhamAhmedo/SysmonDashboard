@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.4.4">
-  <img alt="Version 2.4.4" src="https://img.shields.io/badge/version-2.4.4-2f75e8"></a>
+  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.4.5">
+  <img alt="Version 2.4.5" src="https://img.shields.io/badge/version-2.4.5-2f75e8"></a>
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
   <a href="https://github.com/AdhamAhmedo/SysmonDashboard/blob/main/LICENSE">
@@ -158,7 +158,7 @@ The dashboard downloads the release from GitHub (HTTPS only), checks its SHA256 
 
 <br>
 
-The pages are in the bar at the top. The **⋯ menu** (top right) opens Help: how to use the current page, questions and answers, glossary, troubleshooting and About.
+The pages are in the bar at the top. The **⋯ menu** (top right) opens **Settings** and **Help**. Settings has General, Logs, Help and About.
 
 Words used in the dashboard:
 
@@ -224,10 +224,11 @@ CSV or JSON, with a time range and event type if wanted. By default only time, e
 
 <br>
 
-Off by default. Turn them on in **Settings**, under **Event sources**.
+Off by default. Open **⋯ → Settings → Logs** and turn on **Windows logs**.
 
 * The default logs are Security, System, Application, PowerShell and Windows Defender. Only important events are read from them, such as logons, new accounts, new services, cleared logs, PowerShell scripts and threat detections.
-* You can remove a log or add another one. An added log shows all its events.
+* **Add logs** lets you search, select several and review them. You can also remove several at once. An added log shows all its events.
+* Each log is test-read before it is added. A log that cannot be read is not added, and the reason is shown.
 * On the **Events** page, choose **Sysmon**, **Windows** or **Both**, and filter by log.
 * The Security log needs administrator rights. A log that cannot be read is named on the page, and the others are still shown.
 * PowerShell scripts appear only if Windows records them.

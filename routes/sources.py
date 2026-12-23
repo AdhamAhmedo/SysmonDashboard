@@ -21,6 +21,12 @@ def change_sources():
     return jsonify({"success": True, **result})
 
 
+@sources_bp.route("/api/sources/status")
+@api
+def log_status():
+    return jsonify({"success": True, "problems": log_sources.status()})
+
+
 @sources_bp.route("/api/sources/installed")
 @api
 def installed_logs():

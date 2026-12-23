@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.4.5 - 2026-12-23
+
+A clearer Settings page, and an easier way to choose Windows logs.
+
+### Added
+- **Log Picker:** Search the logs on your computer, select several at once, and review your choice before adding.
+- **Log Check:** Each log is test-read before it is added. If it cannot be read, you see why and what to try.
+- **Remove Several:** Select any number of logs and remove them together.
+
+### Changed
+- **Settings Page:** Centered, with **General**, **Logs**, **Help** and **About** on the left. Switches turn Sysmon and Windows logs on or off.
+- **⋯ Menu:** Now holds **Settings** and **Help**. Settings is no longer in the top bar.
+
 ## 2.4.4 - 2026-12-23
 
 The Events page can now show Windows logs beside Sysmon.

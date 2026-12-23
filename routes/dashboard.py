@@ -19,7 +19,7 @@ def dashboard_page():
 
 @dashboard_bp.route("/help")
 def help_page():
-    return render_template("help.html", active_page="help")
+    return render_template("preferences.html", active_page="preferences", default_section="help")
 
 
 @dashboard_bp.route("/api/health")

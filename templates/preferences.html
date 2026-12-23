@@ -1,25 +1,17 @@
 {% extends "base.html" %}
 {% block title %}Settings · {{ app_name }}{% endblock %}
 {% block content %}
+<div class="settings-shell">
 <section class="page-heading"><div><h1>Settings</h1></div></section>
-
-<div class="preferences-grid">
-  <section class="panel" id="sources">
-    <div class="panel-heading"><div><h2>Event sources</h2><p class="muted">The logs shown on the Events page.</p></div></div>
-    <label class="menu-check"><input type="checkbox" id="sysmonOn" disabled> Sysmon</label>
-    <label class="menu-check"><input type="checkbox" id="windowsOn" disabled> Windows logs</label>
-    <details class="go-back-details" id="logsDetails">
-      <summary>Choose Windows logs</summary>
-      <div class="go-back-body">
-        <ul class="log-list" id="logList"></ul>
-        <div class="log-add">
-          <select class="select-control" id="logAdd" aria-label="Log to add"><option value="">Add a log…</option></select>
-          <button class="button button-secondary button-small" id="logAddButton" type="button">Add</button>
-        </div>
-      </div>
-    </details>
-  </section>
-
+<div class="settings-layout" data-default="{{ default_section|default('general') }}">
+  <nav class="settings-nav" aria-label="Settings categories">
+    <a href="#general">General</a>
+    <a href="#logs">Logs</a>
+    <a href="#help">Help</a>
+    <a href="#about">About</a>
+  </nav>
+  <div class="settings-content">
+    <div class="settings-section" id="general" data-section="general">
   <section class="panel" id="updates">
     <div class="panel-heading"><div><h2>Updates</h2><p class="muted">Check for a newer version and install it from here.</p></div></div>
     <div id="updatesBody"><p class="muted">Loading…</p></div>
@@ -39,6 +31,55 @@
       </div>
     </details>
   </section>
+    </div>
+
+    <div class="settings-section" id="logs" data-section="logs" hidden>
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Event sources</h2><p class="muted">The logs shown on the Events page.</p></div></div>
+        <label class="switch-row"><span>Sysmon</span><input type="checkbox" role="switch" class="switch" id="sysmonOn" disabled></label>
+        <label class="switch-row"><span>Windows logs</span><input type="checkbox" role="switch" class="switch" id="windowsOn" disabled></label>
+      </section>
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Windows logs</h2><p class="muted">The logs read when Windows logs are on.</p></div>
+          <button class="button button-primary button-small" id="logAddOpen" type="button">Add logs</button></div>
+        <div class="log-tools">
+          <label class="log-check"><input type="checkbox" id="logSelectAll"> Select all</label>
+          <button class="button button-secondary button-small" id="logRemove" type="button" disabled>Remove selected</button>
+        </div>
+        <ul class="log-list" id="logList"></ul>
+      </section>
+    </div>
+
+    <div class="settings-section" id="help" data-section="help" hidden>
+      {% include "partials/help_content.html" %}
+    </div>
+
+    <div class="settings-section" id="about" data-section="about" hidden>
+    <section class="panel help-section"><h2>About and privacy</h2>
+      <ul>
+        <li>Sysmon Dashboard {{ app_version }}. MIT licence. Not affiliated with Microsoft.</li>
+        <li>Runs only on this computer (127.0.0.1). No analytics. No external requests unless you turn on the update check.</li>
+        <li>Your data lives in the <code>data</code>, <code>config</code> and <code>exports</code> folders (or the folder in <code>SYSMON_DASHBOARD_HOME</code>). These are excluded from Git, so the project can be shared without your logs or research.</li>
+        <li>Alerts keep a copy of their event. You can turn that off in Alerts → Options.</li>
+      </ul></section>
+    </div>
+  </div>
 </div>
+</div>
+
+<dialog class="modal modal-wide" id="logDialog" aria-labelledby="logDialogTitle">
+  <h2 id="logDialogTitle">Add logs</h2>
+  <div id="pickStep">
+    <input class="log-search" type="search" id="logSearch" placeholder="Search logs" aria-label="Search logs">
+    <ul class="log-list log-pick" id="pickList" tabindex="0" aria-label="Logs on this computer"></ul>
+    <p class="muted" id="pickCount" role="status"></p>
+  </div>
+  <div id="reviewStep" hidden></div>
+  <div class="modal-actions">
+    <button class="button button-ghost" id="logCancel" type="button">Cancel</button>
+    <button class="button button-secondary" id="logBack" type="button" hidden>Back</button>
+    <button class="button button-primary" id="logNext" type="button" disabled>Review</button>
+  </div>
+</dialog>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/sources.js') }}"></script>{% endblock %}

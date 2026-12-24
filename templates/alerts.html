@@ -84,6 +84,19 @@
         </div>
         <label class="field-label" for="ruleDescription">Notes</label>
         <input class="text-control" id="ruleDescription" maxlength="300" placeholder="Optional">
+        <div class="two-fields">
+          <div><label class="field-label" for="ruleSource">Applies to</label>
+            <select class="select-control full-width" id="ruleSource"><option value="sysmon">Sysmon</option><option value="windows">Windows</option><option value="both">Sysmon and Windows</option></select></div>
+          <div id="logField" hidden><label class="field-label" for="logSelect">Windows logs</label>
+            <select class="select-control full-width" id="logSelect"><option value="">Add a log…</option></select>
+            <div class="chip-list" id="logChips" aria-live="polite"></div><small class="muted">None added: all chosen logs</small></div>
+        </div>
+        <div class="two-fields">
+          <div><label class="field-label" for="thresholdCount">Alert after this many events</label>
+            <input class="text-control" id="thresholdCount" type="number" min="2" max="1000" placeholder="Every event"></div>
+          <div><label class="field-label" for="thresholdMinutes">Within minutes</label>
+            <input class="text-control" id="thresholdMinutes" type="number" min="1" max="1440" placeholder="Optional"></div>
+        </div>
         <label class="field-label" for="scopeSelect">Event types <span id="scopeHelp"></span></label>
         <div class="scope-row">
           <select class="select-control" id="scopeSelect"><option value="">Add an event type…</option></select>

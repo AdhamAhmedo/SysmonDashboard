@@ -2,7 +2,7 @@
 
 const META_FIELDS = ['id', 'process', 'details', 'computer'];
 const S = { rules: [], operators: [], schemaEvents: [], templates: [], categories: [], library: [], alerts: [], selected: new Set(),
-            editingIndex: -1, editing: null, scopeIds: [], tab: 'alerts' };
+            editingIndex: -1, editing: null, scopeIds: [], windowsLogs: [], logs: [], tab: 'alerts' };
 
 /* ---------- tabs ---------- */
 function showTab(name) {
@@ -30,20 +30,35 @@ function describeCondition(c) {
   return `${c.field} ${label} “${c.value}”`;
 }
 
+const SOURCE_LABELS = { sysmon: 'Sysmon', windows: 'Windows', both: 'Sysmon and Windows' };
+const logLabel = (name) => (S.windowsLogs.find((l) => l.name === name) || { label: name }).label;
+
+function typeLabel(id, source) {
+  if (source !== 'windows' && EVENT_NAMES[id]) return `${id} · ${EVENT_NAMES[id]}`;
+  const found = S.windowsLogs.flatMap((l) => l.events).find((e) => e.id === id);
+  return `${id} · ${found ? found.name : 'Event'}`;
+}
+
+function describeRule(rule) {
+  return [SOURCE_LABELS[rule.source || 'sysmon'], (rule.logs || []).map(logLabel).join(', '),
+    rule.event_ids.length ? rule.event_ids.map((i) => typeLabel(i, rule.source)).join(', ') : 'All event types',
+    rule.threshold ? `${rule.threshold.count} or more in ${rule.threshold.minutes} min` : ''].filter(Boolean).join(' · ');
+}
+
 function renderRules() {
   $('#countRules').textContent = S.rules.length ? String(S.rules.length) : '';
   const enabled = S.rules.filter((r) => r.enabled).length;
   $('#rulesSummary').textContent = S.rules.length ? `${S.rules.length} rules, ${enabled} turned on` : '';
   const items = S.rules.length ? S.rules.map((rule, index) => {
     const joiner = rule.match === 'all' ? ' AND ' : ' OR ';
-    const scope = rule.event_ids.length ? rule.event_ids.map((i) => `${i} ${eventTypeName(i)}`).join(', ') : 'All event types';
+    const scope = describeRule(rule);
     const toggleId = `toggle-${rule.id}`;
     return h('div', { class: `rule-item ${rule.enabled ? '' : 'disabled'}` },
       h('div', { class: 'rule-main' },
         h('div', { class: 'rule-title' }, h('strong', null, rule.name), severityBadge(rule.severity)),
         rule.description ? h('small', null, rule.description) : null,
         h('small', null, scope),
-        h('small', { class: 'rule-conditions' }, rule.conditions.map(describeCondition).join(joiner))),
+        h('small', { class: 'rule-conditions' }, rule.conditions.map(describeCondition).join(joiner) || 'No conditions')),
       h('div', { class: 'rule-item-actions' },
         h('label', { class: 'switch', htmlFor: toggleId, title: rule.enabled ? 'Turn off' : 'Turn on' },
           h('input', { type: 'checkbox', id: toggleId, checked: rule.enabled, 'aria-label': `Rule “${rule.name}” is ${rule.enabled ? 'on' : 'off'}`, onChange: (e) => toggleRule(index, e.target.checked) }),
@@ -83,8 +98,20 @@ function conditionRow(c) {
     h('button', { class: 'remove-condition', type: 'button', 'aria-label': 'Remove this condition', onClick: (e) => e.currentTarget.parentElement.remove() }, '×'));
 }
 
+function renderTypeChoices() {
+  const source = $('#ruleSource').value;
+  const option = (id, name) => h('option', { value: id }, `${id} · ${name}`);
+  const sysmon = Object.entries(EVENT_NAMES).map(([id, name]) => option(id, name));
+  const windows = S.windowsLogs.map((l) => h('optgroup', { label: l.label }, l.events.map((e) => option(e.id, e.name))));
+  $('#scopeSelect').replaceChildren(h('option', { value: '' }, 'Add an event type…'),
+    ...(source === 'windows' ? [] : sysmon), ...(source === 'sysmon' ? [] : windows));
+  $('#logField').hidden = source === 'sysmon';
+  $('#logChips').replaceChildren(...S.logs.map((name) => h('span', { class: 'chip' }, logLabel(name),
+    h('button', { type: 'button', 'aria-label': `Remove log ${logLabel(name)}`, onClick: () => { S.logs = S.logs.filter((x) => x !== name); renderTypeChoices(); } }, '×'))));
+}
+
 function renderScope() {
-  $('#scopeChips').replaceChildren(...S.scopeIds.map((id) => h('span', { class: 'chip' }, `${id} · ${eventTypeName(id)}`,
+  $('#scopeChips').replaceChildren(...S.scopeIds.map((id) => h('span', { class: 'chip' }, typeLabel(id, $('#ruleSource').value),
     h('button', { type: 'button', 'aria-label': `Remove event type ${id}`, onClick: () => { S.scopeIds = S.scopeIds.filter((x) => x !== id); renderScope(); } }, '×'))));
   $('#fieldSuggestions').replaceChildren(...fieldNamesForScope().map((n) => h('option', { value: n })));
 }
@@ -93,6 +120,11 @@ function openEditor(index, preset) {
   showTab('rules');
   S.editingIndex = index;
   S.editing = preset || (index >= 0 ? S.rules[index] : { name: '', severity: 'medium', match: 'all', description: '', event_ids: [], conditions: [{}], enabled: true });
+  $('#ruleSource').value = S.editing.source || 'sysmon';
+  S.logs = [...(S.editing.logs || [])];
+  $('#thresholdCount').value = S.editing.threshold ? S.editing.threshold.count : '';
+  $('#thresholdMinutes').value = S.editing.threshold ? S.editing.threshold.minutes : '';
+  renderTypeChoices();
   $('#editorTitle').textContent = index >= 0 ? 'Edit rule' : 'New rule';
   $('#ruleName').value = S.editing.name || '';
   $('#ruleSeverity').value = S.editing.severity || 'medium';
@@ -100,7 +132,7 @@ function openEditor(index, preset) {
   $('#ruleDescription').value = S.editing.description || '';
   S.scopeIds = [...(S.editing.event_ids || [])];
   renderScope();
-  $('#conditionsList').replaceChildren(...(S.editing.conditions.length ? S.editing.conditions : [{}]).map(conditionRow));
+  $('#conditionsList').replaceChildren(...(S.editing.conditions.length || S.scopeIds.length ? S.editing.conditions : [{}]).map(conditionRow));
   $('#ruleError').hidden = true;
   $('#editorPanel').hidden = false;
   $('#editorPanel').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -113,8 +145,10 @@ function readEditor() {
   return {
     ...(S.editing && S.editing.id ? { id: S.editing.id } : {}),
     name: $('#ruleName').value.trim(), severity: $('#ruleSeverity').value, match: $('#ruleMatch').value, description: $('#ruleDescription').value.trim(),
+    source: $('#ruleSource').value, logs: $('#ruleSource').value === 'sysmon' ? [] : S.logs,
+    threshold: $('#thresholdCount').value || $('#thresholdMinutes').value ? { count: $('#thresholdCount').value, minutes: $('#thresholdMinutes').value } : null,
     event_ids: S.scopeIds, enabled: S.editing ? S.editing.enabled !== false : true,
-    conditions: $$('.condition-row', $('#conditionsList')).map((row) => ({ field: $('.cond-field', row).value.trim(), operator: $('.cond-operator', row).value, value: $('.cond-value', row).value.trim() })),
+    conditions: $$('.condition-row', $('#conditionsList')).map((row) => ({ field: $('.cond-field', row).value.trim(), operator: $('.cond-operator', row).value, value: $('.cond-value', row).value.trim() })).filter((c) => c.field || c.value || !S.scopeIds.length),
   };
 }
 
@@ -143,7 +177,7 @@ function openTemplates() {
     const rows = [];
     items.forEach((t) => {
       if (t.category !== lastCategory) { rows.push(h('h3', { class: 'template-category' }, t.category)); lastCategory = t.category; }
-      const preset = { name: t.name, severity: t.severity, match: t.match, description: t.description, event_ids: t.event_ids, conditions: t.conditions, enabled: true };
+      const preset = { source: t.source, logs: t.logs, threshold: t.threshold, name: t.name, severity: t.severity, match: t.match, description: t.description, event_ids: t.event_ids, conditions: t.conditions, enabled: true };
       rows.push(h('div', { class: 'template-item' },
         h('div', null, h('strong', null, t.name), ' ', severityBadge(t.severity), ' ', t.mitre.map((m) => h('span', { class: 'badge' }, m)),
           h('small', null, t.description), h('small', { class: 'requires' }, `Needs: ${t.requires}`)),
@@ -184,7 +218,7 @@ function renderAlerts() {
       h('td', { class: 'event-time' }, formatTime(a.event_time)),
       h('td', null, severityBadge(a.severity)), h('td', null, statusChip(a.status || 'new')),
       h('td', null, a.rule_name, a.has_evidence ? [' ', h('span', { class: 'badge', title: 'Related events saved' }, 'evidence')] : null),
-      h('td', { class: 'event-summary-cell', title: a.summary }, h('span', { class: 'event-id' }, a.event_id), ' ', a.summary));
+      h('td', { class: 'event-summary-cell', title: a.summary }, h('span', { class: 'event-id' }, a.event_id), ' ', a.log ? [h('span', { class: 'badge' }, a.log), ' '] : null, a.summary));
     row.addEventListener('click', () => openAlert(index));
     row.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); openAlert(index); } });
     return row;
@@ -196,7 +230,7 @@ function renderAlerts() {
 function openAlert(index) {
   const archived = $('#showArchive').checked;
   EventDetail.open({
-    items: S.alerts.map((a) => ({ id: a.event_id, alert_id: a.id, record_id: a.record_id })), index,
+    items: S.alerts.map((a) => ({ id: a.event_id, alert_id: a.id, record_id: a.record_id, source: a.channel })), index,
     load: async (item) => { const data = await api(`/api/alert/${item.alert_id}/event`); if (archived && data.alert) data.alert.archived = true; return data; },
     onAlertChanged: () => loadHistory(),
   });
@@ -250,7 +284,7 @@ async function scan(limit, button) {
   setBusy(button, true, 'Checking…');
   try {
     const data = await api('/api/alerts/scan', { method: 'POST', body: { limit } });
-    toast(`Checked ${formatNumber(data.scanned)} events: ${formatNumber(data.new_alerts)} new alert${data.new_alerts === 1 ? '' : 's'}.`, 'success');
+    toast(`Checked ${formatNumber(data.scanned)} events: ${formatNumber(data.new_alerts)} new alert${data.new_alerts === 1 ? '' : 's'}.${data.problems.length ? ` ${data.problems.join(' ')}` : ''}`, data.problems.length ? 'info' : 'success');
     loadHistory();
   } catch (error) { toast(`${friendly(error)} ${eventErrorHelp(error.kind)}`, 'error'); }
   finally { setBusy(button, false); }
@@ -275,6 +309,7 @@ async function loadLibrary() {
     const items = S.library.length ? S.library.map((entry) => h('div', { class: 'rule-item' },
       h('div', { class: 'rule-main' }, h('div', { class: 'rule-title' }, h('strong', null, entry.rule.name), severityBadge(entry.rule.severity)),
         h('small', null, `${entry.reason === 'deleted' ? 'Deleted' : 'Saved'} ${formatTime(entry.saved_at)}`),
+        h('small', null, describeRule(entry.rule)),
         h('small', { class: 'rule-conditions' }, entry.rule.conditions.map(describeCondition).join(entry.rule.match === 'all' ? ' AND ' : ' OR '))),
       h('div', { class: 'rule-item-actions' },
         h('button', { class: 'button button-primary button-small', type: 'button', onClick: () => restoreFromLibrary(entry) }, 'Restore'),
@@ -306,7 +341,7 @@ async function loadMonitor() {
     if (!m.running) { box.className = 'notice notice-warning'; box.textContent = 'Background monitor is off. Alerts are only created by “Check past events”.'; return; }
     if (m.last_error) { box.className = 'notice notice-warning'; box.textContent = `Monitor could not read events: ${m.last_error}`; return; }
     box.className = 'notice notice-success';
-    box.textContent = m.last_run ? `Monitor on. Last check ${relativeTime(m.last_run)}, every ${m.interval_seconds} s.` : 'Monitor starting…';
+    box.textContent = m.last_run ? `Monitor on. Last check ${relativeTime(m.last_run)}, every ${m.interval_seconds} s.${m.windows_logs.length ? ` Windows logs: ${m.windows_logs.join(', ')}.` : ''}` : 'Monitor starting…';
   } catch (error) { box.className = 'notice notice-error'; box.textContent = friendly(error); }
 }
 
@@ -334,7 +369,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     catch (error) { toast(friendly(error), 'error'); e.target.checked = !e.target.checked; }
   });
   const scope = $('#scopeSelect');
-  Object.entries(EVENT_NAMES).forEach(([id, name]) => scope.append(h('option', { value: id }, `${id} · ${name}`)));
+  $('#ruleSource').addEventListener('change', () => { if ($('#ruleSource').value === 'sysmon') S.scopeIds = S.scopeIds.filter((id) => EVENT_NAMES[id]); renderTypeChoices(); renderScope(); });
+  $('#logSelect').addEventListener('change', (e) => { if (e.target.value && !S.logs.includes(e.target.value)) S.logs.push(e.target.value); e.target.value = ''; renderTypeChoices(); });
   scope.addEventListener('change', () => { const id = Number(scope.value); if (id && !S.scopeIds.includes(id)) { S.scopeIds.push(id); renderScope(); } scope.value = ''; });
   $('#sevHelp').append(helpTip('severity'));
   $('#matchHelp').append(helpTip('andOr'));
@@ -343,6 +379,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   try {
     const [rules, schema, templates, settings] = await Promise.all([api('/api/alerts/rules'), api('/api/settings/schema'), api('/api/alerts/templates'), api('/api/alerts/settings')]);
+    S.windowsLogs = rules.windows_logs;
+    $('#logSelect').append(...rules.windows_logs.map((l) => h('option', { value: l.name }, l.label)));
     S.rules = rules.rules; S.operators = rules.operators; S.schemaEvents = schema.events; S.templates = templates.templates; S.categories = templates.categories;
     $('#keepCopy').checked = settings.keep_event_copy;
   } catch (error) { toast(friendly(error), 'error'); }

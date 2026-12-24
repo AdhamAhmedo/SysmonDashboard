@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.4.9">
-  <img alt="Version 2.4.9" src="https://img.shields.io/badge/version-2.4.9-2f75e8"></a>
+  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.5.0">
+  <img alt="Version 2.5.0" src="https://img.shields.io/badge/version-2.5.0-2f75e8"></a>
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
   <a href="https://github.com/AdhamAhmedo/SysmonDashboard/blob/main/LICENSE">
@@ -196,6 +196,7 @@ Newest events first, one page at a time, so even a huge log stays fast.
 
 ![Alerts page](docs/screenshots/alerts.png)
 
+* A rule applies to **Sysmon**, **Windows** or both. Ready-made Windows rules (many failed logons, log cleared, new user account, new service, Defender detection) are off until added. The Security log needs **Run as administrator**.
 * **Alerts** tab: every alert with event time, severity, status and rule. Click an alert to open its event. If Windows has already removed the event from the log, the **saved copy** is shown. Set a **status** (New, Reviewing, Resolved, Ignored) and a **note**.
 * **Archive or delete.** *Archive all* moves alerts to an archive and keeps them (turn on *Show archive*). **Delete** removes the selected alerts for good, and asks first.
 * **Rules** tab: your rules. **Rule library** has about 50 ready-made rules grouped by topic. Rules can be exported and imported as a file, which also moves them to another computer.

@@ -6,7 +6,7 @@ These are starting points: legitimate software can trigger some of them, so revi
 """
 from services import sysmon_schema as schema
 
-CATEGORIES = ["Execution", "Persistence", "Defense evasion", "Credential access", "Discovery",
+CATEGORIES = ["Windows", "Execution", "Persistence", "Defense evasion", "Credential access", "Discovery",
               "Network and lateral movement", "Files", "Sysmon health"]
 
 
@@ -18,6 +18,28 @@ def _t(key, category, name, severity, description, event_ids, conditions, match=
     return {"key": key, "category": category, "name": name, "severity": severity, "description": description,
             "match": match, "event_ids": list(event_ids), "conditions": conditions, "mitre": list(mitre)}
 
+
+DEFENDER = "Microsoft-Windows-Windows Defender/Operational"
+
+
+def _w(key, name, severity, description, logs, event_ids, requires, threshold=None):
+    return {"key": key, "category": "Windows", "name": name, "severity": severity, "description": description,
+            "match": "all", "event_ids": event_ids, "conditions": [], "mitre": [], "source": "windows",
+            "logs": logs, "threshold": threshold, "requires": requires}
+
+
+_WINDOWS = [
+    _w("win-failed-logons", "Many failed logons", "high", "5 or more failed logons within 5 minutes.",
+       ["Security"], [4625], "Security log (run as administrator)", {"count": 5, "minutes": 5}),
+    _w("win-log-cleared", "Event log cleared", "critical", "The Security or System log was cleared.",
+       ["Security", "System"], [1102, 104], "Security and System logs (run as administrator)"),
+    _w("win-new-user", "New user account", "medium", "A user account was created.",
+       ["Security"], [4720], "Security log (run as administrator)"),
+    _w("win-new-service", "New service installed", "medium", "A service was added. Installers do this too.",
+       ["System", "Security"], [7045, 4697], "System log; Security log for more detail"),
+    _w("win-defender", "Defender detection", "critical", "Microsoft Defender found a threat.",
+       [DEFENDER], [1006, 1015, 1116], "Defender log"),
+]
 
 _RAW = [
     # ---- Execution
@@ -211,4 +233,4 @@ def _requires(event_ids):
     return ", ".join(names)
 
 
-TEMPLATES = [dict(t, requires=_requires(t["event_ids"])) for t in _RAW]
+TEMPLATES = _WINDOWS + [dict(t, requires=_requires(t["event_ids"])) for t in _RAW]

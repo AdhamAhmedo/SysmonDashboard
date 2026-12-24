@@ -39,6 +39,8 @@
         <li>An <strong>alert</strong> is created when a new event matches one of your <strong>rules</strong>. While the dashboard runs, the monitor checks every 30 seconds.</li>
         <li>Click an alert to open its event. If Windows has already removed it from the log, the <strong>saved copy</strong> is shown.</li>
         <li>Set a <strong>status</strong> (New, Reviewing, Resolved, Ignored) and write a <strong>note</strong>. <em>Save related events</em> keeps everything connected to the alert.</li>
+        <li>A rule applies to <strong>Sysmon</strong>, <strong>Windows</strong> or both. The rule library has ready-made Windows rules; none is on until added. A rule can wait for a number of events within a time, for example many failed logons.</li>
+        <li>Windows rules watch events from the time the rule is added. The Security log needs <em>Run as administrator</em>. <em>Save related events</em> is for Sysmon alerts only.</li>
         <li><strong>Archive</strong> moves alerts out of the list without deleting them. <strong>Export</strong> saves them as CSV or JSON.</li>
         <li><strong>Rules:</strong> build your own or start from the ready-made library (grouped by topic, with MITRE ATT&amp;CK references). Deleted rules are kept in <em>Library</em> and can be restored. Rules can be exported and imported as a file.</li>
         <li>A rule can only fire if your Sysmon configuration records that event type.</li>

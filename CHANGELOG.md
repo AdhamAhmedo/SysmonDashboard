@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.5.0 - 2026-12-24
+
+Alerts now work with Windows logs too.
+
+### Added
+- **Windows Alerts:** Each rule applies to Sysmon, Windows or both.
+- **Ready-made Windows Rules:** Many failed logons, event log cleared, new user account, new service and Defender detection. None is on until you add it.
+- **Count Within a Time:** A rule can wait for a number of events in a set number of minutes.
+
+### Changed
+- **Conditions:** A rule with an event type no longer needs a condition.
+
+### Good to Know
+- Your current rules stay Sysmon rules.
+- Windows rules watch from the time you add them. Use **Check past events** for older events.
+- The Security log needs **Run as administrator**.
+- **Save related events** is for Sysmon alerts only.
+
 ## 2.4.9 - 2026-12-24
 
 See how many events you have, and hear about updates as soon as you start.

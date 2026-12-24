@@ -20,6 +20,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
 from services import alert_templates
+from services.log_sources import NAME_PATTERN
 from utils import paths
 from utils.timeparse import parse_time
 
@@ -28,6 +29,8 @@ MAX_HISTORY = 5000          # alerts kept in the live list; older ones move to t
 MAX_LIBRARY = 1000
 SEVERITIES = ("low", "medium", "high", "critical")
 STATUSES = ("new", "reviewing", "resolved", "ignored")
+SOURCES = ("sysmon", "windows", "both")
+MAX_HITS = 5000             # matches remembered per counting rule
 DEFAULT_SETTINGS = {"keep_event_copy": True}
 ID_HEX = re.compile(r"^[a-f0-9]{12}$")
 EXPORT_FORMAT = "sysmon-dashboard-rules"
@@ -104,20 +107,38 @@ def normalize_rule(rule):
     if not ID_RE.match(rule_id):
         rule_id = uuid.uuid4().hex[:12]
 
+    source = rule.get("source") or "sysmon"       # rules saved before 2.5.0 are Sysmon rules
+    if source not in SOURCES:
+        raise AlertRuleError("Applies to must be Sysmon, Windows or both.")
+    highest = 255 if source == "sysmon" else 65535
+    logs = rule.get("logs") or []
+    if not isinstance(logs, list) or len(logs) > 20 or not all(isinstance(n, str) and NAME_PATTERN.fullmatch(n) for n in logs):
+        raise AlertRuleError("Invalid Windows log.")
+    logs = [] if source == "sysmon" else list(dict.fromkeys(logs))
+
+    threshold = rule.get("threshold") or None
+    if threshold is not None:
+        try:
+            threshold = {"count": int(threshold["count"]), "minutes": int(threshold["minutes"])}
+        except (KeyError, TypeError, ValueError):
+            raise AlertRuleError("Enter both the number of events and the minutes.") from None
+        if not (2 <= threshold["count"] <= 1000 and 1 <= threshold["minutes"] <= 1440):
+            raise AlertRuleError("Use 2 to 1000 events within 1 to 1440 minutes.")
+
     event_ids = []
     for value in rule.get("event_ids") or []:
         try:
             number = int(value)
         except (TypeError, ValueError):
             raise AlertRuleError("Event IDs must be numbers.") from None
-        if not 1 <= number <= 255:
-            raise AlertRuleError("Event IDs must be between 1 and 255.")
+        if not 1 <= number <= highest:
+            raise AlertRuleError(f"Event IDs must be between 1 and {highest}.")
         if number not in event_ids:
             event_ids.append(number)
 
-    conditions = rule.get("conditions")
-    if not isinstance(conditions, list) or not 1 <= len(conditions) <= 10:
-        raise AlertRuleError(f"'{name}' needs between 1 and 10 conditions.")
+    conditions = rule.get("conditions") or []
+    if not isinstance(conditions, list) or len(conditions) > 10 or not (conditions or event_ids):
+        raise AlertRuleError(f"'{name}' needs a condition or an event type, and at most 10 conditions.")
     clean = []
     for item in conditions:
         if not isinstance(item, dict):
@@ -140,6 +161,7 @@ def normalize_rule(rule):
         "id": rule_id, "name": name, "description": str(rule.get("description", ""))[:300],
         "severity": severity, "enabled": bool(rule.get("enabled", True)),
         "match": match, "event_ids": event_ids, "conditions": clean,
+        "source": source, "logs": logs, "threshold": threshold,
     }
 
 
@@ -157,8 +179,11 @@ def load_rules():
 
 def rule_signature(rule):
     """Identity of a rule's content (ignores id and on/off), used to avoid duplicates."""
-    return json.dumps([rule["name"].casefold(), rule["severity"], rule["match"], sorted(rule["event_ids"]),
-                       [[c["field"].casefold(), c["operator"], c["value"].casefold()] for c in rule["conditions"]]])
+    parts = [rule["name"].casefold(), rule["severity"], rule["match"], sorted(rule["event_ids"]),
+             [[c["field"].casefold(), c["operator"], c["value"].casefold()] for c in rule["conditions"]]]
+    if rule.get("source", "sysmon") != "sysmon" or rule.get("threshold"):   # older signatures stay the same
+        parts.append([rule.get("source"), sorted(rule.get("logs") or []), rule.get("threshold")])
+    return json.dumps(parts)
 
 
 def _read_library():
@@ -346,13 +371,27 @@ def condition_matches(event, condition):
     return False
 
 
+def channel_of(event):
+    """The Windows log an event came from; empty for Sysmon."""
+    source = event.get("source") or ""
+    return "" if source == "sysmon" else source
+
+
 def rule_matches(event, rule):
+    channel = channel_of(event)
+    source = rule.get("source", "sysmon")
+    if source != "both" and (source == "windows") != bool(channel):
+        return False
+    if channel and rule.get("logs") and channel not in rule["logs"]:
+        return False
     scope = rule.get("event_ids") or []
     try:
         if scope and int(event.get("id")) not in scope:
             return False
     except (TypeError, ValueError):
         return False
+    if not rule["conditions"]:
+        return True
     results = (condition_matches(event, c) for c in rule["conditions"])
     return all(results) if rule["match"] == "all" else any(results)
 
@@ -377,6 +416,9 @@ def _event_copy(event):
     copy = {k: event.get(k, "") for k in ("id", "time", "record_id", "computer", "provider", "process", "details",
                                           "user", "proto", "src", "dst")}
     copy["fields"] = event.get("fields", {})
+    for key in ("source", "log", "type_name"):
+        if channel_of(event):
+            copy[key] = event.get(key, "")
     if event.get("_raw"):
         copy["raw_xml"] = event_service.pretty_raw(event["_raw"])
     return copy
@@ -411,6 +453,36 @@ def _read_archive(limit=1000):
     return items
 
 
+def _event_key(event):
+    channel = channel_of(event)
+    record = event.get("record_id") or event.get("key")
+    return f"{channel + ':' if channel else ''}{record}:{event.get('time')}"
+
+
+def _threshold_events(rule, matches, hits, history):
+    """For a counting rule: the events at which "count within minutes" is reached, once per window."""
+    window, needed = rule["threshold"]["minutes"] * 60, rule["threshold"]["count"]
+    seen = {key: stamp for stamp, key in hits}
+    new = {}
+    for event in matches:
+        moment = parse_time(event.get("time", ""))
+        if moment:
+            key = _event_key(event)
+            new[key] = event
+            seen[key] = moment.timestamp()
+    ordered = sorted((stamp, key) for key, stamp in seen.items())[-MAX_HITS:]
+    fired = [t.timestamp() for t in (parse_time(a.get("event_time", "")) for a in history
+                                     if a.get("rule_id") == rule["id"]) if t]
+    result, start = [], 0
+    for index, (stamp, key) in enumerate(ordered):
+        while stamp - ordered[start][0] > window:
+            start += 1
+        if index - start + 1 >= needed and key in new and all(abs(stamp - other) > window for other in fired):
+            fired.append(stamp)
+            result.append(new[key])
+    return result, [list(item) for item in ordered]
+
+
 def evaluate_events(events, rules=None):
     """Check events against enabled rules, store new alerts, return them."""
     with _lock:
@@ -425,14 +497,20 @@ def evaluate_events(events, rules=None):
         keep_copy = get_settings()["keep_event_copy"]
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         created = []
+        recent = []
         for event in events:
             moment = parse_time(event.get("time", ""))
-            if ignore_before and moment and moment <= ignore_before:
-                continue
-            for rule in active:
-                if not rule_matches(event, rule):
-                    continue
-                key = f"{rule['id']}:{event.get('record_id') or event.get('key')}:{event.get('time')}"
+            if not (ignore_before and moment and moment <= ignore_before):
+                recent.append(event)
+        pairs, hits = [], state.get("hits") or {}
+        for rule in active:
+            matches = [e for e in recent if rule_matches(e, rule)]
+            if rule.get("threshold") and matches:
+                matches, hits[rule["id"]] = _threshold_events(rule, matches, hits.get(rule["id"], []), history)
+                update_state(hits=hits)
+            pairs += [(event, rule) for event in matches]
+        for event, rule in pairs:
+                key = f"{rule['id']}:{_event_key(event)}"
                 if key in known:
                     continue
                 known.add(key)
@@ -443,6 +521,11 @@ def evaluate_events(events, rules=None):
                     "record_id": event.get("record_id", ""), "process": event.get("process", ""),
                     "summary": event.get("details", ""), "created_at": now, "status": "new", "note": "",
                 }
+                if channel_of(event):
+                    alert["channel"], alert["log"] = channel_of(event), event.get("log", "")
+                if rule.get("threshold"):
+                    alert["summary"] = (f"{rule['threshold']['count']} or more in {rule['threshold']['minutes']} min. "
+                                        f"Latest: {alert['summary']}")
                 if keep_copy:
                     alert["event"] = _event_copy(event)
                 created.append(alert)
@@ -462,19 +545,36 @@ def evaluate_events(events, rules=None):
 
 
 def scan_recent(limit):
-    """Evaluate the newest ``limit`` stored events (in chunks, to keep memory small)."""
-    from services import event_service
-    scanned, new_alerts = 0, []
-    chunk = []
-    for event in event_service.iter_events(limit=limit, keep_raw=True):
-        chunk.append(event)
-        scanned += 1
-        if len(chunk) >= 1000:
-            new_alerts += evaluate_events(chunk)
-            chunk = []
-    if chunk:
-        new_alerts += evaluate_events(chunk)
-    return {"scanned": scanned, "new_alerts": len(new_alerts), "alerts": [_public(a) for a in new_alerts[:50]]}
+    """Evaluate the newest ``limit`` stored events of each log the rules read."""
+    from services import event_service, log_reader
+    scanned, new_alerts, problems = 0, [], []
+    rules = [r for r in load_rules() if r["enabled"]]
+    watched = log_reader.watched(rules)
+    if not watched or any(r["source"] != "windows" for r in rules):
+        watched = {"": None, **watched}
+    failure = None
+    for channel, ids in watched.items():
+        try:
+            left, before = limit, None
+            while left > 0:
+                size = min(1000, left)
+                if channel:
+                    chunk = log_reader.read(channel, ids, before=before, count=size, keep_raw=True)
+                else:
+                    chunk = event_service.query_page(before=before, count=size, keep_raw=True)
+                new_alerts += evaluate_events(chunk)
+                scanned += len(chunk)
+                left -= len(chunk)
+                if len(chunk) < size:
+                    break
+                before = min(int(e["record_id"]) for e in chunk)
+        except event_service.EventLogError as error:
+            failure = error
+            problems.append(log_reader.problem(channel, error))
+    if failure and len(problems) == len(watched):
+        raise failure
+    return {"scanned": scanned, "new_alerts": len(new_alerts), "problems": problems,
+            "alerts": [_public(a) for a in new_alerts[:50]]}
 
 
 # ------------------------------------------------------------------- history
@@ -577,7 +677,7 @@ def clear_alert_history(permanent=False):
             paths.ALERT_ARCHIVE_FILE.unlink(missing_ok=True)
         _write_json(paths.ALERT_HISTORY_FILE, [])
         now = datetime.now(timezone.utc).isoformat()
-        update_state(cleared_at=now, ignore_before=now)
+        update_state(cleared_at=now, ignore_before=now, hits={})
         return len(history)
 
 
@@ -612,8 +712,14 @@ def alert_event(alert_id):
     alert = get_alert(alert_id)
     copy = alert.get("event")
     live = None
+    channel = alert.get("channel")
     try:
-        live = event_service.get_event(int(alert["record_id"]))
+        if channel:
+            from services import log_reader
+            found = log_reader.read(channel, None, record_id=int(alert["record_id"]), count=1, detail=True)
+            live = found[0] if found else None
+        else:
+            live = event_service.get_event(int(alert["record_id"]))
     except (event_service.EventNotFound, event_service.EventLogError, ValueError, TypeError):
         live = None
     if live and live["time"] == alert.get("event_time"):      # same record number AND time: it is the same event
@@ -621,7 +727,7 @@ def alert_event(alert_id):
     if copy:
         saved = dict(copy)
         saved["system"] = {"computer": copy.get("computer", ""), "record_id": copy.get("record_id", ""),
-                           "provider": copy.get("provider", ""), "channel": "", "process_id": ""}
+                           "provider": copy.get("provider", ""), "channel": channel or "", "process_id": ""}
         saved["reconstructed"] = not copy.get("raw_xml")
         saved["raw_xml"] = copy.get("raw_xml") or reconstruct_xml(copy)
         return {"source": "saved", "event": saved, "alert": _public(alert)}
@@ -640,6 +746,8 @@ def save_evidence(alert_id, scope="family", window_seconds=3600):
     """Save the alert's event and everything related to it (full fields), so it can be investigated later."""
     from services import event_service
     alert = get_alert(alert_id)
+    if alert.get("channel"):
+        raise AlertRuleError("Related events are available for Sysmon alerts only.")
     result = event_service.get_related(int(alert["record_id"]), scope, window_seconds, full=True)
     bundle = {
         "alert": _public(alert), "saved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),

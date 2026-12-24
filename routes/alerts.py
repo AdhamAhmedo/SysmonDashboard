@@ -5,7 +5,7 @@ import json
 from flask import Blueprint, Response, jsonify, render_template, request
 
 from routes.common import api, api_error, json_body
-from services import alert_service, export_service
+from services import alert_service, export_service, log_sources, windows_events
 from services.alert_monitor import monitor
 from utils.validators import InputError, clamp_choice, parse_int
 
@@ -33,6 +33,9 @@ def alerts_page():
 @api
 def get_rules():
     return jsonify({"success": True, "rules": alert_service.load_rules(),
+                    "windows_logs": [{"name": name, "label": log_sources.label(name),
+                                      "events": [{"id": i, "name": windows_events.NAMES[name][i]} for i in ids]}
+                                     for name, (_, ids) in log_sources.DEFAULT_LOGS.items()],
                     "operators": [{"name": k, "label": v} for k, v in alert_service.OPERATORS.items()]})
 
 
@@ -40,6 +43,7 @@ def get_rules():
 @api
 def put_rules():
     rules = alert_service.save_rules(json_body().get("rules"))
+    monitor.prime()
     return jsonify({"success": True, "rules": rules, "message": "Alert rules saved."})
 
 
@@ -155,7 +159,7 @@ def export_alerts():
     if fmt == "json":
         return Response(json.dumps({"alerts": rows, "count": len(rows)}, indent=2, ensure_ascii=False),
                         mimetype="application/json", headers=headers)
-    columns = ["event_time", "severity", "status", "rule_name", "event_id", "process", "summary", "note", "record_id", "created_at"]
+    columns = ["event_time", "severity", "status", "rule_name", "log", "event_id", "process", "summary", "note", "record_id", "created_at"]
     buffer = io.StringIO()
     buffer.write("\ufeff")
     writer = csv.writer(buffer)

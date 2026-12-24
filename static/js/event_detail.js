@@ -86,7 +86,7 @@ const EventDetail = (() => {
   /* ---------- tabs ---------- */
   function renderTabs() {
     const tabs = clear(el('drawerTabs'));
-    const windows = Boolean((state.items[state.index] || {}).source);      // related events exist for Sysmon only
+    const windows = Boolean((state.items[state.index] || {}).source || (state.current && state.current.alert && state.current.alert.channel));      // related events exist for Sysmon only
     if (windows && state.tab === 'related') state.tab = 'details';
     [['details', 'Details'], ['raw', 'Raw XML'], ...(windows ? [] : [['related', 'Related']])].forEach(([key, label]) => {
       tabs.append(h('button', { class: `tab ${state.tab === key ? 'active' : ''}`, role: 'tab', type: 'button', id: `tab-${key}`,
@@ -249,7 +249,7 @@ const EventDetail = (() => {
           try { await api('/api/alerts/delete', { method: 'POST', body: { ids: [alert.id] } }); toast('Alert deleted.', 'success'); close(); if (state.onAlertChanged) state.onAlertChanged(alert); }
           catch (error) { toast(friendly(error), 'error'); } } }, 'Delete')),
       h('div', { class: 'alert-bar-row' }, status, note, save), evidence));
-    renderEvidence(evidence, alert);
+    if (!alert.channel) renderEvidence(evidence, alert);      // related events exist for Sysmon only
   }
 
   async function renderEvidence(box, alert) {

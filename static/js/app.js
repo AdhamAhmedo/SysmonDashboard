@@ -351,7 +351,7 @@ function multiPicker(host) {
   const values = () => boxes().filter((b) => b.checked).map((b) => b.value);
   const label = () => {
     const chosen = boxes().filter((b) => b.checked);
-    summary.textContent = !chosen.length ? host.dataset.all : (chosen.length === 1 ? chosen[0].parentNode.textContent : `${chosen.length} chosen`);
+    summary.textContent = !chosen.length ? host.dataset.all : (chosen.length === 1 ? chosen[0].nextSibling.textContent : `${chosen.length} chosen`);
     summary.setAttribute('aria-label', `${host.dataset.label}: ${summary.textContent}`);
   };
   const changed = () => { label(); host.dispatchEvent(new Event('change')); };
@@ -365,6 +365,13 @@ function multiPicker(host) {
       menu.replaceChildren(h('button', { class: 'button button-ghost button-small', type: 'button', onClick: () => { boxes().forEach((b) => { b.checked = false; }); changed(); } }, 'Clear'),
         ...options.map((o) => h('label', null, h('input', { type: 'checkbox', value: o.value, onChange: changed }), h('span', null, o.label))));
       label();
+    },
+    setCounts(counts) {
+      boxes().forEach((b) => {
+        const parent = b.parentNode;
+        $$('.pick-count', parent).forEach((old) => old.remove());
+        if (counts.has(b.value)) parent.append(h('span', { class: 'pick-count' }, formatNumber(counts.get(b.value))));
+      });
     },
     set(list) { boxes().forEach((b) => { b.checked = list.includes(b.value); }); label(); },
   };

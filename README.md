@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.4.8">
-  <img alt="Version 2.4.8" src="https://img.shields.io/badge/version-2.4.8-2f75e8"></a>
+  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.4.9">
+  <img alt="Version 2.4.9" src="https://img.shields.io/badge/version-2.4.9-2f75e8"></a>
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
   <a href="https://github.com/AdhamAhmedo/SysmonDashboard/blob/main/LICENSE">
@@ -232,6 +232,7 @@ Off by default. Open **⋯ → Settings → Logs** and turn on **Windows logs**.
 * **Overview** and **Export** have the same choice of sources.
 * You can choose several Windows logs and several Sysmon event types at once.
 * On the **Events** page, choose **Sysmon**, **Windows** or **Both**, and filter by log.
+* The count on **Events** shows shown / total. Point to it for the Sysmon and Windows totals. Select it for totals by event type.
 * Sysmon rows and Windows rows have their own color, chosen in **Settings → Logs → Row colors**. The **Source** column can be hidden from **Columns**.
 * The Security log needs administrator rights. A log that cannot be read is named on the page, and the others are still shown.
 * PowerShell scripts appear only if Windows records them.
@@ -282,7 +283,7 @@ Off by default. Open **⋯ → Settings → Logs** and turn on **Windows logs**.
 * The server listens on **127.0.0.1 only**. It is not reachable from other computers.
 * Requests whose `Host` is not localhost are refused, and cross-site write requests are refused. This protects against web pages trying to reach the dashboard through your browser.
 * A strict **Content-Security-Policy** forbids external scripts and styles. Out of the box the dashboard makes **no external network requests**: no CDNs, no web fonts, no analytics.
-* **Update check (off by default).** If you turn it on in Settings, the server (not your browser) sends a request to `api.github.com` once a day and when you press **Check now**. GitHub can see your IP address. Nothing about your events, rules or computer is sent. Installing an update downloads files from `github.com` over HTTPS and checks their SHA256 checksum. A checksum from the same release shows that the download is complete, not who made it. If an update changes `requirements.txt`, pip also contacts the Python package index.
+* **Update check (off by default).** If you turn it on in Settings, the server (not your browser) sends a request to `api.github.com` each time it starts, once a day while it is running, and when you press **Check now**. GitHub can see your IP address. Nothing about your events, rules or computer is sent. Installing an update downloads files from `github.com` over HTTPS and checks their SHA256 checksum. A checksum from the same release shows that the download is complete, not who made it. If an update changes `requirements.txt`, pip also contacts the Python package index.
 * Configuration XML is parsed with `DOCTYPE` and entity declarations refused. Backup and template names are checked against path traversal. Commands run without a shell, and only against files named `Sysmon.exe` or `Sysmon64.exe` on a local path.
 * Private event details are not logged by the application. Alerts keep a copy of their event on your computer (you can turn this off in Alerts, ⋯ menu). Exports exclude personal details by default.
 * Your data lives in `data/`, `config/SysmonDashboard.xml` and `config/backups/` (or in the folder named by `SYSMON_DASHBOARD_HOME`). All of it is excluded from Git.

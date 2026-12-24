@@ -266,6 +266,15 @@ def _auto_check_due(settings):
         return True
 
 
+def check_on_start():
+    """One check each time the program starts, when checks are turned on."""
+    if not read_settings().get("check_enabled"):
+        return
+    with _lock:
+        _state["checking"] = True      # the first page waits for the answer
+    threading.Thread(target=check_now, kwargs={"manual": False}, daemon=True).start()
+
+
 def maybe_auto_check():
     """Start the once-a-day check in the background when it is due."""
     if _state["checking"] or not _auto_check_due(read_settings()):

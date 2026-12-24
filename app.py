@@ -21,6 +21,7 @@ from routes.settings import settings_bp
 from routes.sources import sources_bp
 from routes.updates import updates_bp
 from services import config_service
+from services import update_service
 from services.alert_monitor import monitor
 from utils import paths
 from utils.log import log_problem
@@ -84,6 +85,7 @@ def main():
     args = parser.parse_args()
 
     app = create_app()
+    update_service.check_on_start()
     if not args.no_monitor:
         monitor.start()
     url = f"http://{HOST}:{args.port}/"

@@ -1,0 +1,96 @@
+/* Sysmon Dashboard - Events: totals by log and event type ("shown / total"). */
+'use strict';
+
+const totals = { data: null, key: '', request: 0 };
+
+function renderCount() {
+  const shown = state.events.length;
+  const data = totals.data;
+  const total = data && data.sources.length ? `${formatNumber(data.total)}${data.done ? '' : '+'}` : '';
+  const text = total ? `${formatNumber(shown)} / ${total} events` : (shown ? `${formatNumber(shown)} events` : 'No events');
+  $('#resultCount').textContent = state.searching ? `Searching… ${formatNumber(shown)} found so far` : text;
+}
+
+/* The two parts shown to people: Sysmon, and all Windows logs together. */
+function countParts() {
+  const sources = totals.data ? totals.data.sources : [];
+  return [['Sysmon', sources.filter((s) => s.key === 'sysmon')], ['Windows', sources.filter((s) => s.key !== 'sysmon')]]
+    .filter(([, list]) => list.length)
+    .map(([name, list]) => ({ name, list, total: list.reduce((sum, s) => sum + s.total, 0) }));
+}
+
+function showSource(view, type, log) {
+  const radio = $(`input[name="sourceView"][value="${view}"]`);
+  if (radio) radio.checked = true;
+  typePicker.set(type ? [type] : []);
+  if (logPicker) logPicker.set(log ? [log] : []);
+  showSourceInputs();
+  startOver();
+}
+
+function countRow(label, count, onClick) {
+  return h('li', null, h(onClick ? 'button' : 'span', onClick ? { class: 'count-row', type: 'button', onClick } : { class: 'count-row' },
+    h('span', null, label), h('strong', null, formatNumber(count))));
+}
+
+function renderCounts() {
+  renderCount();
+  const parts = countParts();
+  $('#countPop').replaceChildren(...parts.map((p) => h('span', { class: 'count-line' }, h('span', null, p.name), h('strong', null, formatNumber(p.total)))));
+  $('#countPanel').replaceChildren(...parts.map((p) => h('section', { class: 'count-column', 'aria-label': `${p.name} totals` },
+    h('h3', null, h('span', null, p.name), h('strong', null, formatNumber(p.total))),
+    p.list.map((source) => {
+      const sysmon = source.key === 'sysmon';
+      const rows = source.types.map((t) => countRow(`${t.id} · ${sysmon ? (EVENT_NAMES[t.id] || 'Event') : (t.name || 'Event')}`, t.count,
+        sysmon && EVENT_NAMES[t.id] ? () => showSource('sysmon', `event_id:${t.id}`, '') : null));
+      return h('div', null,
+        sysmon ? null : h('ul', { class: 'count-list count-log' }, countRow(source.label, source.total, () => showSource('windows', '', source.key))),
+        rows.length ? h('ul', { class: 'count-list' }, rows) : h('p', { class: 'muted' }, 'No events'));
+    }))));
+
+  const types = new Map(), logs = new Map();
+  (totals.data ? totals.data.sources : []).forEach((source) => {
+    if (source.key !== 'sysmon') { logs.set(source.key, source.total); return; }
+    Object.keys(EVENT_NAMES).forEach((id) => types.set(`event_id:${id}`, 0));
+    source.types.forEach((t) => types.set(`event_id:${t.id}`, t.count));
+    Object.entries(source.groups).forEach(([name, count]) => types.set(`category:${name}`, count));
+  });
+  if (types.size) typePicker.setCounts(types);
+  if (logPicker && logs.size) logPicker.setCounts(logs);
+}
+
+/* Totals follow the chosen logs only, not the search, time or event type. A large log is counted in steps. */
+async function loadCounts() {
+  const mine = ++totals.request;
+  const f = readFilters();
+  const params = new URLSearchParams();
+  if (windowsOn()) params.set('view', currentView());
+  if (f.log) params.set('log', f.log);
+  const key = params.toString();
+  if (key !== totals.key) { totals.key = key; totals.data = null; renderCount(); }
+  try {
+    for (;;) {
+      const data = await api(`/api/events/counts?${params}`);
+      if (mine !== totals.request) return;
+      totals.data = data;
+      renderCounts();
+      if (data.done) return;
+    }
+  } catch (error) {
+    if (mine !== totals.request) return;
+    totals.data = null;                    // the page already shows why the log cannot be read
+    renderCounts();
+  }
+}
+
+function setupCounts() {
+  const button = $('#countButton'), panel = $('#countPanel');
+  button.addEventListener('click', () => {
+    panel.hidden = !panel.hidden;
+    button.setAttribute('aria-expanded', String(!panel.hidden));
+    button.parentNode.classList.toggle('is-open', !panel.hidden);
+  });
+  button.addEventListener('keydown', (e) => { if (e.key === 'Escape') button.parentNode.classList.add('is-dismissed'); });
+  button.parentNode.addEventListener('mouseleave', () => button.parentNode.classList.remove('is-dismissed'));
+  button.addEventListener('blur', () => button.parentNode.classList.remove('is-dismissed'));
+}

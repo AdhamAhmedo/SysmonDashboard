@@ -3,7 +3,7 @@ import json
 from flask import Blueprint, jsonify, render_template, request
 
 from routes.common import api, event_filters
-from services import combined_events, event_service, log_sources
+from services import combined_events, event_counts, event_service, log_sources
 from utils.validators import InputError, parse_int
 
 
@@ -42,6 +42,12 @@ def list_events():
         result = combined_events.search(sources, text=text or None, since=since, until=until,
                                         limit=limit, cursor=_cursor(), types=ids)
     return jsonify({"success": True, **result})
+
+
+@events_bp.route("/api/events/counts")
+@api
+def events_counts():
+    return jsonify({"success": True, **event_counts.counts(_sources())})
 
 
 @events_bp.route("/api/events/summary")

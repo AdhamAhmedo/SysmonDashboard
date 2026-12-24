@@ -425,3 +425,31 @@ a.dashboard-alert-row:hover { background: rgba(75,145,255,.08); }
 .windows-panel.wide { grid-column: 1 / -1; }
 @media (max-width: 760px) { .stat-grid.six { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 600px) { .multi { min-width: 0; } .multi-menu { max-width: 70vw; } }
+
+/* Events: totals */
+.count-wrap { position: relative; display: inline-block; }
+.count-button { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border: 1px solid var(--border-soft); border-radius: 8px; background: transparent; cursor: pointer; }
+.count-button:hover { border-color: var(--border); background: rgba(75,145,255,.08); }
+.count-button .result-count { width: auto; color: var(--text); }
+.count-chevron { color: #8ea4c0; transition: transform .2s ease; }
+.is-open .count-chevron { transform: rotate(180deg); }
+.count-pop { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; display: grid; gap: 4px; min-width: 170px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #0f1b2d; box-shadow: var(--shadow); opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity .2s ease, transform .2s ease, visibility .2s; }
+.count-pop:empty { display: none; }
+.count-wrap:hover .count-pop, .count-button:focus-visible + .count-pop { opacity: 1; visibility: visible; transform: none; }
+.count-wrap.is-open .count-pop, .count-wrap.is-dismissed .count-pop { opacity: 0; visibility: hidden; }
+.count-line { display: flex; justify-content: space-between; gap: 18px; color: var(--text); white-space: nowrap; }
+.count-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 12px; animation: count-in .2s ease; }
+.count-panel[hidden] { display: none; }
+.count-column { min-width: 0; max-height: 320px; overflow: auto; padding: 10px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--panel-3); }
+.count-column h3 { display: flex; justify-content: space-between; margin: 0 0 6px; padding: 0 8px; font-size: 13px; }
+.count-list { margin: 0; padding: 0; list-style: none; }
+.count-log { margin-top: 6px; font-weight: 600; }
+.count-row { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; font-size: 12px; text-align: left; color: var(--text); }
+button.count-row { cursor: pointer; }
+button.count-row:hover { background: rgba(75,145,255,.12); }
+.count-row span { overflow-wrap: anywhere; }
+.pick-count { margin-left: auto; padding-left: 14px; color: var(--muted); font-size: 12px; }
+@keyframes count-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .count-pop, .count-chevron { transition: none; } .count-panel { animation: none; } }
+.count-wrap { margin-left: 10px; }
+.count-panel { margin: 0 10px 12px; }

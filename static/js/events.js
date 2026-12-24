@@ -234,7 +234,8 @@ function openDetail(index) {
 
 function renderMeta(searching = false) {
   const count = state.events.length;
-  $('#resultCount').textContent = searching ? `Searching… ${formatNumber(count)} found so far` : (count ? `${formatNumber(count)} events` : 'No events');
+  state.searching = searching;
+  renderCount();
   $('#pageInfo').textContent = `Page ${state.page + 1}`;
   $('#newerPage').disabled = state.page === 0 || searching;
   $('#olderPage').disabled = !state.more || searching;
@@ -318,7 +319,7 @@ function startOver() {
   }
   syncUrl();
   state.cursors = [null]; state.page = 0;
-  loadPage(); loadTimeline();
+  loadPage(); loadTimeline(); loadCounts();
 }
 
 /* ---------- timeline ---------- */
@@ -414,6 +415,7 @@ document.addEventListener('DOMContentLoaded', () => {
   columnsButton.addEventListener('click', () => { columnsMenu.hidden = !columnsMenu.hidden; columnsButton.setAttribute('aria-expanded', String(!columnsMenu.hidden)); });
   document.addEventListener('click', (e) => { if (!columnsMenu.hidden && !columnsMenu.contains(e.target) && e.target !== columnsButton) { columnsMenu.hidden = true; columnsButton.setAttribute('aria-expanded', 'false'); } });
   syncUrl();
-  loadPage(); loadTimeline();
+  setupCounts();
+  loadPage(); loadTimeline(); loadCounts();
   openFromUrl(deepLink);
 });

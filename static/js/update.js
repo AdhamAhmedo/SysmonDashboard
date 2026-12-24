@@ -90,7 +90,7 @@
     const rows = [
       h('p', { class: 'update-line' }, h('span', { class: 'muted' }, 'Installed version'), h('strong', { id: 'updateCurrent' }, s.current_version)),
       h('label', { class: 'update-check', htmlFor: 'updateEnabled' }, checked, h('span', null, 'Check for updates')),
-      h('p', { class: 'hint-text' }, 'Off by default. When on, the dashboard asks GitHub for the newest release once a day and when you press Check now. GitHub can see your IP address. Nothing about your events, rules or computer is sent.'),
+      h('p', { class: 'hint-text' }, 'Off by default. When on, the dashboard asks GitHub for the newest release each time it starts, once a day while it is running, and when you press Check now. GitHub can see your IP address. Nothing about your events, rules or computer is sent.'),
       h('div', { class: 'button-row stacked' },
         h('button', { class: 'button button-secondary button-block', id: 'updateCheck', type: 'button', disabled: s.checking, onClick: checkNow }, 'Check now')),
       h('p', { class: 'muted', id: 'updateStatus', role: 'status' }, status),

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.4.9 - 2026-12-24
+
+See how many events you have, and hear about updates as soon as you start.
+
+### Added
+- **Totals on Events:** The count now shows **shown / total**. Point to it to see Sysmon and Windows apart.
+- **Totals by Type:** Select the count to see each event type and log. Select a Sysmon type or a Windows log to show only that.
+- **Counts in Menus:** The event type and log menus show how many events each one has.
+
+### Changed
+- **Update Check:** When checks are on, the dashboard now looks for a new version every time it starts. A new version appears at the top.
+
+### Good to Know
+- Totals follow the chosen logs, not the search, time or event type.
+- A very large log is counted in steps. A **+** shows that counting is not finished.
+- For Windows logs, the total covers the events the dashboard shows.
+
 ## 2.4.8 - 2026-12-23
 
 Choose several things at once, and an Overview that follows your sources.

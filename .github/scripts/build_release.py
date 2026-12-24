@@ -49,7 +49,13 @@ def main():
                    if p.is_file() and wanted(p))
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
         for path in files:
-            archive.write(path, "SysmonDashboard/" + path.relative_to(ROOT).as_posix())
+            name_in_zip = "SysmonDashboard/" + path.relative_to(ROOT).as_posix()
+            if path.suffix.lower() == ".bat":     # Windows needs CRLF line endings in batch files; a checkout may not have them
+                text = path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+                info = zipfile.ZipInfo.from_file(path, name_in_zip)
+                archive.writestr(info, text, zipfile.ZIP_DEFLATED)
+            else:
+                archive.write(path, name_in_zip)
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
     (out / (name + ".sha256")).write_text(f"{digest}  {name}\n", encoding="utf-8")
     print(f"Built {name} with {len(files)} files. SHA256 {digest}")

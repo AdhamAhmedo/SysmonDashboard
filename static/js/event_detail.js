@@ -143,6 +143,17 @@ const EventDetail = (() => {
     return box;
   }
 
+  /* One field. On the Events page it can be added to the search as a filter. */
+  function fieldRow(name, value) {
+    const row = h('div', { class: 'detail-row' }, h('span', { class: 'detail-key' }, name), valueNode(name, value));
+    if (typeof applyFieldFilter === 'function' && /^[A-Za-z_][A-Za-z0-9_.]*$/.test(name) && typeof value === 'string' && value && !/[\r\n]/.test(value)) {
+      row.classList.add('has-filter');
+      row.append(h('span', { class: 'field-actions' }, [['=', 'Filter', false], ['≠', 'Exclude', true]].map(([sign, word, exclude]) =>
+        h('button', { type: 'button', class: 'field-action', title: `${word} ${name}`, 'aria-label': `${word} ${name}`, onClick: () => applyFieldFilter(name, value, exclude) }, sign))));
+    }
+    return row;
+  }
+
   function detailsPanel() {
     const { event } = state.current;
     const fields = event.fields || {};
@@ -161,10 +172,10 @@ const EventDetail = (() => {
       const present = names.filter((n) => Object.prototype.hasOwnProperty.call(fields, n));
       if (!present.length) return;
       present.forEach((n) => used.add(n));
-      nodes.push(h('section', { class: 'field-group' }, h('h3', null, title), present.map((n) => h('div', { class: 'detail-row' }, h('span', { class: 'detail-key' }, n), valueNode(n, fields[n])))));
+      nodes.push(h('section', { class: 'field-group' }, h('h3', null, title), present.map((n) => fieldRow(n, fields[n]))));
     });
     const other = Object.keys(fields).filter((n) => !used.has(n));
-    if (other.length) nodes.push(h('section', { class: 'field-group' }, h('h3', null, 'Other'), other.map((n) => h('div', { class: 'detail-row' }, h('span', { class: 'detail-key' }, n), valueNode(n, fields[n])))));
+    if (other.length) nodes.push(h('section', { class: 'field-group' }, h('h3', null, 'Other'), other.map((n) => fieldRow(n, fields[n]))));
     const system = event.system || {};
     nodes.push(h('details', { class: 'field-group system-group' }, h('summary', null, 'System'),
       [['Record ID', system.record_id || event.record_id], ['Computer', system.computer || event.computer], ['Provider', system.provider || event.provider], ['Channel', system.channel]]

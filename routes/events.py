@@ -33,7 +33,9 @@ def list_events():
     limit = parse_int(request.args.get("limit"), "limit", 100, 1, 500)
     before = parse_int(request.args.get("before"), "before", None, 1)
     ids, since, until = event_filters()
-    text = request.args.get("q", "").strip()[:200]
+    text = request.args.get("q", "").strip()
+    if len(text) > 500:
+        raise InputError("The search is too long.")
     sources = _sources()
     if sources == [combined_events.SYSMON]:
         result = event_service.search_events(ids=ids, text=text or None, since=since,

@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.5.0">
-  <img alt="Version 2.5.0" src="https://img.shields.io/badge/version-2.5.0-2f75e8"></a>
+  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.6.0">
+  <img alt="Version 2.6.0" src="https://img.shields.io/badge/version-2.6.0-2f75e8"></a>
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
   <a href="https://github.com/AdhamAhmedo/SysmonDashboard/blob/main/LICENSE">
@@ -233,6 +233,7 @@ Off by default. Open **⋯ → Settings → Logs** and turn on **Windows logs**.
 * **Overview** and **Export** have the same choice of sources.
 * You can choose several Windows logs and several Sysmon event types at once.
 * On the **Events** page, choose **Sysmon**, **Windows** or **Both**, and filter by log.
+* The search box also takes field filters, like Wireshark: `DestinationPort == 443`, `ip == 10.0.0.5 and process contains chrome`, `not user contains SYSTEM`. In the event details, **=** and **≠** beside a field add it to the filter.
 * The count on **Events** shows shown / total. Point to it for the Sysmon and Windows totals. Select it for totals by event type.
 * Sysmon rows and Windows rows have their own color, chosen in **Settings → Logs → Row colors**. The **Source** column can be hidden from **Columns**.
 * The Security log needs administrator rights. A log that cannot be read is named on the page, and the others are still shown.

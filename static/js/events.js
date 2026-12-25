@@ -227,7 +227,7 @@ function renderTable() {
 
 function openDetail(index) {
   EventDetail.open({
-    items: state.events, index, terms: parseTerms($('#searchInput').value),
+    items: state.events, index, terms: state.highlight || parseTerms($('#searchInput').value),
     load: async (item) => { const data = await api(recordUrl(item)); return { event: data.event, source: 'live', alert: null }; },
   });
 }
@@ -279,6 +279,7 @@ async function loadPage({ append = false } = {}) {
       collected = collected.concat(data.events);
       state.scanned += data.scanned;
       state.events = collected; state.nextCursor = data.next_cursor; state.more = data.more; state.capped = data.scan_capped;
+      state.highlight = data.highlight;
       renderTable();
       showSourceProblems(data.problems);
       if (state.capped && collected.length >= limit) { state.capped = false; state.more = true; }
@@ -419,3 +420,18 @@ document.addEventListener('DOMContentLoaded', () => {
   loadPage(); loadTimeline(); loadCounts();
   openFromUrl(deepLink);
 });
+
+/* "Filter" and "Exclude" on a field in the event details: adds to the search box, like Wireshark. */
+function applyFieldFilter(name, value, exclude) {
+  let text = String(value);
+  let operator = '==';
+  const quote = text.includes('"') ? "'" : '"';
+  if (text.includes(quote) || text.length > 200) { text = text.split(quote)[0].slice(0, 200); operator = 'contains'; }
+  const part = `${exclude ? 'not ' : ''}${name} ${operator} ${quote}${text}${quote}`;
+  const now = $('#searchInput').value.trim();
+  const isFilter = /==|!=|&&|\|\||\bcontains\b/.test(now);
+  const before = !now ? '' : (isFilter ? (/\bor\b|\|\|/.test(now) ? `(${now}) && ` : `${now} && `) : `${now.split(/\s+/).join(' && ')} && `);
+  $('#searchInput').value = before + part;
+  EventDetail.close();
+  startOver();
+}

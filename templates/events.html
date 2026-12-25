@@ -41,7 +41,7 @@
   {% endif %}
   <form class="filter-toolbar" id="filterForm" data-windows="{{ '1' if sources.windows else '' }}" data-sysmon="{{ '1' if sources.sysmon else '' }}" data-color-rows="{{ '1' if sources.color_rows else '' }}" data-sysmon-color="{{ sources.sysmon_color }}" data-windows-color="{{ sources.windows_color }}" role="search" aria-label="Filter events">
     <label class="search-box"><span class="sr-only">Search events</span><span aria-hidden="true">⌕</span>
-      <input id="searchInput" type="search" placeholder="Search events…" maxlength="300" autocomplete="off" title="All words must appear. Use “quotes” for an exact phrase. A pasted date and time jumps to that moment."></label>
+      <input id="searchInput" type="search" placeholder="Search, or filter: DestinationPort == 443" maxlength="500" autocomplete="off" title="Words: all must appear. Filters: id == 1 &amp;&amp; Image contains powershell. Use ==, !=, contains, &gt;, &lt;, and, or, not, brackets. A pasted date and time jumps to that moment."></label>
     <div id="typeFilterBox"><div id="typeFilter" data-all="All event types" data-label="Sysmon event types"></div></div>
     <label><span class="sr-only">Time</span><select class="select-control" id="timeMode">
       <option value="">Any time</option><option value="15">Last 15 minutes</option><option value="60">Last hour</option>

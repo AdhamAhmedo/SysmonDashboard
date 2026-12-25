@@ -349,8 +349,9 @@ def search_events(ids=None, text=None, since=None, before=None, limit=100, scan_
     (True when a text search stopped early after inspecting ``scan_cap`` events).
     """
     scan_cap = scan_cap or SEARCH_SCAN_CAP
-    terms = parse_search_terms(text)
-    needs_scan = bool(terms)
+    from services import field_filter
+    matcher, highlight = field_filter.build(text)
+    needs_scan = matcher is not None
     batch_size = PAGE_BATCH if needs_scan else limit + 1
     matches, scanned, cursor = [], 0, before
     more = capped = False
@@ -367,7 +368,7 @@ def search_events(ids=None, text=None, since=None, before=None, limit=100, scan_
                 break
             if too_new:
                 continue
-            if terms and not _matches_text(event, terms):
+            if matcher and not matcher(event):
                 continue
             matches.append(event)
             if len(matches) > limit:
@@ -396,6 +397,7 @@ def search_events(ids=None, text=None, since=None, before=None, limit=100, scan_
         "more": bool(more),
         "scanned": scanned,
         "scan_capped": capped,
+        "highlight": highlight,
     }
 
 

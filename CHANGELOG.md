@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.6.0 - 2026-12-24
+
+Filter events by their fields.
+
+### Added
+- **Field Filters:** Type filters such as **DestinationPort == 443** in the search box. Combine them with **and**, **or**, **not** and brackets.
+- **Filter from Details:** Use **=** or **≠** beside a field to show only it, or leave it out.
+- **Windows Event Types:** Select one in the totals to show only those events.
+
+### Fixed
+- **Rule Switch:** The on/off switch for a rule shows one dot again.
+
+### Good to Know
+- Plain words search as before.
+- Filters apply to the event list. The activity chart and totals do not change with them.
+
 ## 2.5.0 - 2026-12-24
 
 Alerts now work with Windows logs too.

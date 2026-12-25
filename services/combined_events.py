@@ -8,6 +8,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from services import event_service as events
+from services import field_filter
 from services import log_sources, windows_events
 from utils.cache import cached
 from utils.timeparse import parse_time
@@ -93,8 +94,8 @@ def _merged(sources, cursor, size, since, until, problems, types=None):
 
 
 def search(sources, text=None, since=None, until=None, limit=100, cursor=None, types=None):
-    terms = events.parse_search_terms(text)
-    size = events.PAGE_BATCH if terms else limit + 1
+    matcher, highlight = field_filter.build(text)
+    size = events.PAGE_BATCH if matcher else limit + 1
     position = dict(cursor or {})
     matches, problems, scanned, more, capped = [], [], 0, False, False
     for event, source in _merged(sources, position, size, since, until, problems, types):
@@ -106,10 +107,11 @@ def search(sources, text=None, since=None, until=None, limit=100, cursor=None, t
             break
         scanned += 1
         position[source] = int(event["record_id"])
-        if not terms or events._matches_text(event, terms):
+        if not matcher or matcher(event):
             matches.append(event)
     return {"events": [events.to_list_item(e) for e in matches], "next_cursor": position if more else None,
-            "more": more, "scanned": scanned, "scan_capped": capped, "problems": problems}
+            "more": more, "scanned": scanned, "scan_capped": capped, "problems": problems,
+            "highlight": highlight}
 
 
 def readable(sources):

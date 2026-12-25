@@ -19,7 +19,8 @@ function countParts() {
     .map(([name, list]) => ({ name, list, total: list.reduce((sum, s) => sum + s.total, 0) }));
 }
 
-function showSource(view, type, log) {
+function showSource(view, type, log, search) {
+  if (search !== undefined) $('#searchInput').value = search;
   const radio = $(`input[name="sourceView"][value="${view}"]`);
   if (radio) radio.checked = true;
   typePicker.set(type ? [type] : []);
@@ -42,7 +43,8 @@ function renderCounts() {
     p.list.map((source) => {
       const sysmon = source.key === 'sysmon';
       const rows = source.types.map((t) => countRow(`${t.id} · ${sysmon ? (EVENT_NAMES[t.id] || 'Event') : (t.name || 'Event')}`, t.count,
-        sysmon && EVENT_NAMES[t.id] ? () => showSource('sysmon', `event_id:${t.id}`, '') : null));
+        sysmon ? (EVENT_NAMES[t.id] ? () => showSource('sysmon', `event_id:${t.id}`, '') : null)
+          : () => showSource('windows', '', source.key, `id == ${t.id}`)));
       return h('div', null,
         sysmon ? null : h('ul', { class: 'count-list count-log' }, countRow(source.label, source.total, () => showSource('windows', '', source.key))),
         rows.length ? h('ul', { class: 'count-list' }, rows) : h('p', { class: 'muted' }, 'No events'));

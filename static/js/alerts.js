@@ -365,8 +365,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#bulkDelete').addEventListener('click', bulkDelete);
   $('#selectAll').addEventListener('change', (e) => { S.alerts.forEach((a) => (e.target.checked ? S.selected.add(a.id) : S.selected.delete(a.id))); renderAlerts(); });
   $('#keepCopy').addEventListener('change', async (e) => {
-    try { await api('/api/alerts/settings', { method: 'PUT', body: { keep_event_copy: e.target.checked } }); toast(e.target.checked ? 'Alerts will keep a copy of their event.' : 'New alerts will not keep a copy of their event.', 'success'); }
-    catch (error) { toast(friendly(error), 'error'); e.target.checked = !e.target.checked; }
+    const box = e.target;
+    if (!box.checked && !await confirmAction({ title: 'Stop saving event copies?', message: 'Windows removes old events when a log is full. Without a copy, an older alert may have no event details, and an investigation may be incomplete.', confirmLabel: 'Stop saving', danger: true })) { box.checked = true; return; }
+    try { await api('/api/alerts/settings', { method: 'PUT', body: { keep_event_copy: box.checked } }); toast(box.checked ? 'Alerts will keep a copy of their event.' : 'New alerts will not keep a copy of their event.', 'success'); }
+    catch (error) { toast(friendly(error), 'error'); box.checked = !box.checked; }
   });
   const scope = $('#scopeSelect');
   $('#ruleSource').addEventListener('change', () => { if ($('#ruleSource').value === 'sysmon') S.scopeIds = S.scopeIds.filter((id) => EVENT_NAMES[id]); renderTypeChoices(); renderScope(); });

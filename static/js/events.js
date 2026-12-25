@@ -257,6 +257,7 @@ function updateProgress(collected) {
 
 /* ---------- loading ---------- */
 async function loadPage({ append = false } = {}) {
+  if ($('#searchInput').value.trim()) $('#resultCount').textContent = 'Searching…';     // shown at once
   const mine = ++state.requestId;
   state.stop = false;
   const f = readFilters();

@@ -461,3 +461,7 @@ button.count-row:hover { background: rgba(75,145,255,.12); }
 @media (hover: none) { .field-actions { opacity: 1; } }
 .field-action { width: 24px; height: 24px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-3); color: var(--text); cursor: pointer; }
 .field-action:hover { border-color: var(--blue-2); }
+
+.menu-note { display: block; max-width: 260px; padding: 0 12px 8px; white-space: normal; }
+.event-table-wrap .empty-cell { cursor: default; user-select: none; }
+.event-table-wrap tbody tr:has(.empty-cell):hover { background: transparent; }

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.6.1 - 2026-12-25
+
+Small fixes for alerts and search.
+
+### Changed
+- **Event Copies:** The dashboard explains why alerts keep a copy of their event, and asks before this is turned off.
+- **Search:** **Searching…** appears as soon as a search starts.
+
+### Fixed
+- **Messages:** No more than three show at once.
+- **Confirm Boxes:** A stray word no longer shows under the text.
+- **Empty List:** The "no events" message no longer looks like something to click.
+
 ## 2.6.0 - 2026-12-24
 
 Filter events by their fields.

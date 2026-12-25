@@ -157,6 +157,7 @@ function toast(message, type = 'info') {
   if (!host) return;
   const node = h('div', { class: `toast ${type}`, role: type === 'error' ? 'alert' : 'status' }, message);
   host.append(node);
+  while (host.children.length > 3) host.firstElementChild.remove();     // fast clicks must not fill the screen
   setTimeout(() => node.remove(), type === 'error' ? 8000 : 4500);
 }
 
@@ -168,7 +169,7 @@ function confirmAction({ title, message, details, confirmLabel = 'Confirm', dang
     dialog.append(
       h('h2', { id: 'confirmTitle' }, title),
       h('p', { class: 'muted' }, message),
-      details ? h('ul', { class: 'plain-list' }, details.map((line) => h('li', null, line))) : null,
+      ...(details ? [h('ul', { class: 'plain-list' }, details.map((line) => h('li', null, line)))] : []),    // append() prints "null"
       h('div', { class: 'modal-actions' },
         h('button', { class: 'button button-secondary', type: 'button', onClick: () => finish(false) }, 'Cancel'),
         h('button', { class: `button ${danger ? 'button-danger' : 'button-primary'}`, type: 'button', onClick: () => finish(true) }, confirmLabel)),

@@ -336,15 +336,23 @@ async function importRules(event) {
   } catch (error) { toast(friendly(error), 'error'); }
 }
 
+/* A light and the time of the last check; the details are on hover (and read by screen readers). */
+function showMonitor(state, short, full) {
+  const chip = $('#monitorStatus');
+  chip.className = `monitor-chip is-${state}`;
+  chip.title = full;
+  chip.replaceChildren(h('span', { class: `status-dot ${state === 'on' ? 'online' : (state === 'error' ? 'offline' : '')}`, 'aria-hidden': 'true' }),
+    h('span', { 'aria-hidden': 'true' }, short), h('span', { class: 'sr-only' }, full));
+}
+
 async function loadMonitor() {
-  const box = $('#monitorStatus');
   try {
     const m = await api('/api/alerts/monitor');
-    if (!m.running) { box.className = 'notice notice-warning'; box.textContent = 'Background monitor is off. Alerts are only created by “Check past events”.'; return; }
-    if (m.last_error) { box.className = 'notice notice-warning'; box.textContent = `Monitor could not read events: ${m.last_error}`; return; }
-    box.className = 'notice notice-success';
-    box.textContent = m.last_run ? `Monitor on. Last check ${relativeTime(m.last_run)}, every ${m.interval_seconds} s.${m.windows_logs.length ? ` Windows logs: ${m.windows_logs.join(', ')}.` : ''}` : 'Monitor starting…';
-  } catch (error) { box.className = 'notice notice-error'; box.textContent = friendly(error); }
+    if (!m.running) { showMonitor('off', 'Monitor off', 'Background monitor is off. Alerts are only created by “Check past events”.'); return; }
+    if (m.last_error) { showMonitor('error', 'Monitor error', `Monitor could not read events: ${m.last_error}`); return; }
+    showMonitor('on', m.last_run ? `Last check ${relativeTime(m.last_run)}` : 'Starting…',
+      `Monitor on. Checks every ${m.interval_seconds} s.${m.windows_logs.length ? ` Windows logs: ${m.windows_logs.join(', ')}.` : ''}`);
+  } catch (error) { showMonitor('error', 'Monitor error', friendly(error)); }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {

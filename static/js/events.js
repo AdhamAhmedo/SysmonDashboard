@@ -29,6 +29,7 @@ function store(key, value) { safeStorage((s) => s.setItem(key, JSON.stringify(va
 
 /* ---------- added columns and widths ---------- */
 const MAX_FIELDS = 10;
+const ROW_NUMBER_WIDTH = 36;
 const WEIGHTS = { time: 19, log: 8, type: 14, process: 10, user: 10, src: 12, dst: 12, proto: 7, details: 22 };
 
 function addFieldColumn(name) {
@@ -75,9 +76,9 @@ function applyWidths() {
     col.style.width = mode === 'fit' ? `${((WEIGHTS[c.key] || 14) / sum) * 100}%` : `${widths[c.key] || 160}px`;
     return col;
   });
-  const first = h('col'); first.style.width = '56px';
+  const first = h('col'); first.style.width = `${ROW_NUMBER_WIDTH}px`;
   table.prepend(h('colgroup', null, first, cols));
-  if (mode === 'custom') table.style.width = `${columns.reduce((total, c) => total + (widths[c.key] || 160), 56)}px`;
+  if (mode === 'custom') table.style.width = `${columns.reduce((total, c) => total + (widths[c.key] || 160), ROW_NUMBER_WIDTH)}px`;
 }
 /* Put one column where another is now. */
 function moveColumn(key, target) {

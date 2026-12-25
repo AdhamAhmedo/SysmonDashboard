@@ -23,7 +23,7 @@
 .menu-popover hr { margin: 6px 4px; border: 0; border-top: 1px solid var(--border-soft); }
 .menu-popover small { display: block; padding: 6px 12px 4px; color: var(--muted); font-size: 12px; }
 .main-area { min-height: calc(100vh - 40px); }
-.page-content { max-width: 1680px; margin: 0 auto; padding: 18px 20px 44px; }
+.page-content { max-width: 1680px; margin: 0 auto; padding: 10px 14px 24px; }
 @media (max-width: 960px) {
   .topnav { padding: 0 16px; gap: 10px; }
   .nav-toggle { display: inline-grid; }

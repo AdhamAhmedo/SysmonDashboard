@@ -615,3 +615,14 @@ button.count-row:hover { background: rgba(75,145,255,.12); }
 .compact-page .notice.monitor-chip { margin: 0; padding: 3px 10px; }
 .compact-page th:first-child, .compact-page td.check-cell, .compact-page .row-number { width: 1%; white-space: nowrap; }
 .compact-page .page-heading { align-items: center; }
+
+/* 2.8.2 */
+.refresh-button { min-width: 32px; }
+.refresh-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fit-page .event-table .row-number, .compact-page .row-number { width: 1px; padding-left: 3px; padding-right: 3px; text-align: center; }
+.compact-page .monitor-chip { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 6px; color: var(--muted); font-size: 11px; white-space: nowrap; cursor: help; }
+/* The "more" button: three dots, no box */
+.menu-button { position: relative; border-color: transparent; background: transparent; font-size: 0; }
+.menu-button::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: #cfe0f4; box-shadow: 0 -6px 0 #cfe0f4, 0 6px 0 #cfe0f4; }
+.menu-button:hover, .menu-button[aria-expanded="true"] { border-color: var(--border); }
+.menu-button::before { position: absolute; top: calc(50% - 2px); left: calc(50% - 2px); }

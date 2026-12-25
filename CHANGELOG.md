@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.8.2 - 2026-12-26
+
+Smaller and tidier pages.
+
+### Changed
+- **All Pages:** Text, buttons, boxes and tables are smaller.
+- **Monitor State:** Alerts shows a status light and the time of the last check. The details show on hover.
+- **Refresh:** Overview uses the same icon button as Events.
+- **More Menu:** The three dots are upright, without a box.
+- **Row Numbers:** The column is narrower.
+
 ## 2.8.1 - 2026-12-26
 
 A denser screen and clearer filtering.

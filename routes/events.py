@@ -46,6 +46,17 @@ def list_events():
     return jsonify({"success": True, **result})
 
 
+@events_bp.route("/api/events/matches")
+@api
+def events_matches():
+    ids, since, until = event_filters()
+    text = request.args.get("q", "").strip()
+    if len(text) > 500:
+        raise InputError("The search is too long.")
+    return jsonify({"success": True, **combined_events.count_matches(
+        _sources(), text=text or None, since=since, until=until, cursor=_cursor(), types=ids)})
+
+
 @events_bp.route("/api/events/counts")
 @api
 def events_counts():

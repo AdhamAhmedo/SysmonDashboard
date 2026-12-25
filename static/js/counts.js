@@ -6,9 +6,47 @@ const totals = { data: null, key: '', request: 0 };
 function renderCount() {
   const shown = state.events.length;
   const data = totals.data;
-  const total = data && data.sources.length ? `${formatNumber(data.total)}${data.done ? '' : '+'}` : '';
-  const text = total ? `${formatNumber(shown)} / ${total} events` : (shown ? `${formatNumber(shown)} events` : 'No events');
-  $('#resultCount').textContent = state.searching ? `Searching… ${formatNumber(shown)} found so far` : text;
+  const total = data && data.sources.length ? ` · Total ${formatNumber(data.total)}${data.done ? '' : '+'}` : '';
+  $('#resultCount').textContent = `Shown ${formatNumber(shown)}${total}`;
+}
+
+/* How many events match the search, type and time. Counted in steps, apart from the page itself. */
+const matches = { count: 0, active: false, busy: false, failed: false, request: 0 };
+
+function renderStatus() {
+  const busy = state.searching || matches.busy;
+  const box = $('#searchState');
+  box.className = `search-state ${busy ? 'is-busy' : (state.failed || matches.failed ? '' : 'is-done')}`;
+  box.textContent = busy ? 'Searching…' : (state.failed || matches.failed ? '' : 'Done');
+  const out = $('#matchCount');
+  out.hidden = !matches.active || matches.failed || state.failed;
+  out.textContent = `Matching ${formatNumber(matches.count)}${matches.busy ? '+' : ''}`;
+}
+
+async function loadMatches() {
+  const mine = ++matches.request;
+  const f = readFilters();
+  Object.assign(matches, { count: 0, failed: false, active: Boolean(f.q || f.type || f.mode) });
+  matches.busy = matches.active;
+  renderStatus();
+  if (!matches.active) return;
+  const params = sourceParams(typeParams(timeParams(new URLSearchParams(), f), f), f);
+  if (f.q) params.set('q', f.q);
+  try {
+    for (;;) {
+      const data = await api(`/api/events/matches?${params}`);
+      if (mine !== matches.request) return;
+      matches.count += data.matched;
+      if (data.done) break;
+      params.set('cursor', JSON.stringify(data.next_cursor));
+      renderStatus();
+    }
+  } catch (error) {
+    if (mine !== matches.request) return;
+    matches.failed = true;             // the page already shows what is wrong
+  }
+  matches.busy = false;
+  renderStatus();
 }
 
 /* The two parts shown to people: Sysmon, and all Windows logs together. */

@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.6.1">
-  <img alt="Version 2.6.1" src="https://img.shields.io/badge/version-2.6.1-2f75e8"></a>
+  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.7.0">
+  <img alt="Version 2.7.0" src="https://img.shields.io/badge/version-2.7.0-2f75e8"></a>
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
   <a href="https://github.com/AdhamAhmedo/SysmonDashboard/blob/main/LICENSE">
@@ -182,6 +182,7 @@ Sysmon status, number of events in the log, alerts that need review, the backgro
 Newest events first, one page at a time, so even a huge log stays fast.
 
 * **Search** finds events containing **all** your words, in any order. Use "quotes" for an exact phrase. The whole log is searched, with a progress bar; **Stop** keeps the results so far. Pasting a date and time into the search box jumps to that moment.
+* The bottom bar shows the events **shown**, the **total**, and how many are **matching** the search, type and time. **Chart** hides the activity chart.
 * **Type** filters by one event ID or a group. **Time** offers recent periods, **Around a moment** (one exact time plus a tolerance), or a custom From/To, exact to the second.
 * **Timeline:** click a bar to zoom in, down to single seconds.
 * **Columns** chooses what the table shows, including source and destination address and port (IPv4 and IPv6), user and protocol.

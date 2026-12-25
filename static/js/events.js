@@ -2,7 +2,7 @@
 
 const state = {
   events: [], cursors: [null], page: 0, nextCursor: null, more: false, capped: false, scanned: 0,
-  logRecords: null, requestId: 0, stop: false,
+  logRecords: null, requestId: 0, stop: false, offsets: [0], failed: false,
 };
 
 const TYPE_OPTIONS = [
@@ -204,17 +204,18 @@ function cellFor(column, event) {
 
 function renderTable() {
   const columns = visibleColumns();
-  $('#eventHead').replaceChildren(h('tr', null, columns.map((c) => h('th', { scope: 'col' }, c.label.toUpperCase()))));
+  $('#eventHead').replaceChildren(h('tr', null, h('th', { scope: 'col', class: 'row-number' }, '#'), columns.map((c) => h('th', { scope: 'col' }, c.label.toUpperCase()))));
   const rows = [];
   const colors = rowColors();
   renderColorKey();
   if (!state.events.length) {
     const filtered = $('#searchInput').value || hasNarrowFilters();
-    rows.push(h('tr', null, h('td', { colspan: columns.length, class: 'empty-cell' },
+    rows.push(h('tr', null, h('td', { colspan: columns.length + 1, class: 'empty-cell' },
       filtered ? 'No events match these filters.' : (currentView() === 'sysmon' ? 'No events yet. If Sysmon is installed, use the computer for a moment and press Refresh.' : 'No events in the chosen logs.'))));
   }
   state.events.forEach((event, index) => {
-    const row = h('tr', { tabindex: '0', class: 'clickable-row', 'aria-label': `${windowsOn() ? `${event.source ? event.log : 'Sysmon'}: ` : ''}${typeName(event)} at ${formatTime(event.time)}. Press Enter for details.` }, columns.map((c) => cellFor(c, event)));
+    const row = h('tr', { tabindex: '0', class: 'clickable-row', 'aria-label': `${windowsOn() ? `${event.source ? event.log : 'Sysmon'}: ` : ''}${typeName(event)} at ${formatTime(event.time)}. Press Enter for details.` },
+      h('td', { class: 'row-number' }, formatNumber(state.offsets[state.page] + index + 1)), columns.map((c) => cellFor(c, event)));
     if (colors.use) row.classList.add('src-row', `c-${event.source ? colors.windows : colors.sysmon}`);
     if (colors.use && colors.tint) row.classList.add('tinted');
     if (colors.sourceHidden) row.title = event.source ? event.log : 'Sysmon';
@@ -236,6 +237,7 @@ function renderMeta(searching = false) {
   const count = state.events.length;
   state.searching = searching;
   renderCount();
+  renderStatus();
   $('#pageInfo').textContent = `Page ${state.page + 1}`;
   $('#newerPage').disabled = state.page === 0 || searching;
   $('#olderPage').disabled = !state.more || searching;
@@ -257,7 +259,8 @@ function updateProgress(collected) {
 
 /* ---------- loading ---------- */
 async function loadPage({ append = false } = {}) {
-  if ($('#searchInput').value.trim()) $('#resultCount').textContent = 'Searching…';     // shown at once
+  state.searching = true; state.failed = false;
+  renderStatus();     // the busy sign shows at once
   const mine = ++state.requestId;
   state.stop = false;
   const f = readFilters();
@@ -292,6 +295,7 @@ async function loadPage({ append = false } = {}) {
     if (mine !== state.requestId) return;
     if (!append) { state.events = []; state.more = false; }
     state.capped = false;
+    state.failed = true;
     showProblem(error);
     if (!error.kind) toast(friendly(error), 'error');
   } finally {
@@ -304,6 +308,7 @@ function goOlder() {
   if (!state.more) return;
   state.cursors = state.cursors.slice(0, state.page + 1);
   state.cursors.push(state.nextCursor);
+  state.offsets[state.page + 1] = state.offsets[state.page] + state.events.length;
   state.page += 1;
   loadPage();
 }
@@ -321,7 +326,7 @@ function startOver() {
   }
   syncUrl();
   state.cursors = [null]; state.page = 0;
-  loadPage(); loadTimeline(); loadCounts();
+  loadPage(); loadTimeline(); loadCounts(); loadMatches();
 }
 
 /* ---------- timeline ---------- */
@@ -374,6 +379,18 @@ async function loadTimeline() {
   } catch (error) { $('#timelineNote').textContent = 'The chart is unavailable right now.'; }
 }
 
+/* ---------- the chart can be hidden; the choice is remembered ---------- */
+function setupChartToggle() {
+  const button = $('#chartToggle');
+  const show = (on) => { $('#timelinePanel').hidden = !on; button.setAttribute('aria-pressed', String(on)); };
+  show(safeStorage((s) => s.getItem('eventChart')) !== 'off');
+  button.addEventListener('click', () => {
+    const on = $('#timelinePanel').hidden;
+    show(on);
+    safeStorage((s) => s.setItem('eventChart', on ? 'on' : 'off'));
+  });
+}
+
 /* ---------- deep links: /events?record=ID or /events?alert=ID ---------- */
 async function openFromUrl(params) {
   const alertId = params.get('alert');
@@ -384,7 +401,7 @@ async function openFromUrl(params) {
       if (data.event) {   // show the events around the alert, then the alert's own event
         $('#timeMode').value = 'around'; $('#atTime').value = toLocalInput(parseTime(data.event.time) || new Date()); $('#atTol').value = '300';
         showTimeInputs(); syncUrl(); history.replaceState(null, '', `${location.pathname}${location.search}`);
-        state.cursors = [null]; state.page = 0; loadPage(); loadTimeline();
+        state.cursors = [null]; state.page = 0; loadPage(); loadTimeline(); loadMatches();
       }
       EventDetail.open({ items: [{ id: data.alert.event_id, alert_id: alertId }], index: 0, load: () => api(`/api/alert/${alertId}/event`) });
     } else if (record) {
@@ -418,7 +435,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('click', (e) => { if (!columnsMenu.hidden && !columnsMenu.contains(e.target) && e.target !== columnsButton) { columnsMenu.hidden = true; columnsButton.setAttribute('aria-expanded', 'false'); } });
   syncUrl();
   setupCounts();
-  loadPage(); loadTimeline(); loadCounts();
+  setupChartToggle();
+  loadPage(); loadTimeline(); loadCounts(); loadMatches();
   openFromUrl(deepLink);
 });
 

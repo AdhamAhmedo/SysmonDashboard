@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.7.0 - 2026-12-25
+
+A simpler Events page that fits one screen.
+
+### Added
+- **Exact Matches:** The bottom bar shows how many events match your search, type and time. A large log is counted in steps.
+- **Search Progress:** A busy sign shows for every search, then **Done**.
+- **Row Numbers:** Events and alerts are numbered.
+
+### Changed
+- **One Screen:** Only the event list scrolls. The counts and page buttons stay at the bottom.
+- **Search:** Select the magnifier or press Enter to search.
+- **Activity Chart:** It is smaller, and the **Chart** button hides it.
+- **Top Bar:** It is lower on every page.
+
 ## 2.6.1 - 2026-12-25
 
 Small fixes for alerts and search.

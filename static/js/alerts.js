@@ -215,6 +215,7 @@ function renderAlerts() {
     const row = h('tr', { class: 'clickable-row', tabindex: '0', 'aria-label': `${a.severity} alert: ${a.rule_name}. Press Enter to open the event.` },
       h('td', { class: 'check-cell' }, h('input', { type: 'checkbox', checked: S.selected.has(a.id), 'aria-label': `Select alert ${a.rule_name}`,
         onClick: (e) => e.stopPropagation(), onChange: (e) => { if (e.target.checked) S.selected.add(a.id); else S.selected.delete(a.id); applyBulkBar(); } })),
+      h('td', { class: 'row-number' }, formatNumber(index + 1)),
       h('td', { class: 'event-time' }, formatTime(a.event_time)),
       h('td', null, severityBadge(a.severity)), h('td', null, statusChip(a.status || 'new')),
       h('td', null, a.rule_name, a.has_evidence ? [' ', h('span', { class: 'badge', title: 'Related events saved' }, 'evidence')] : null),
@@ -222,7 +223,7 @@ function renderAlerts() {
     row.addEventListener('click', () => openAlert(index));
     row.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); openAlert(index); } });
     return row;
-  }) : [h('tr', null, h('td', { colspan: 6, class: 'empty-cell' }, archived ? 'The archive is empty.' : 'No alerts match. New events that match your rules appear here.'))];
+  }) : [h('tr', null, h('td', { colspan: 7, class: 'empty-cell' }, archived ? 'The archive is empty.' : 'No alerts match. New events that match your rules appear here.'))];
   $('#historyRows').replaceChildren(...rows);   // replaced in one step, so the page does not jump
   applyBulkBar();
 }
@@ -251,7 +252,7 @@ async function loadHistory() {
       ? `${formatNumber(S.alerts.length)} shown${$('#showArchive').checked ? ' (archive)' : ` of ${formatNumber(live.total)}`}` : '';
     S.selected = new Set([...S.selected].filter((id) => S.alerts.some((a) => a.id === id)));
     renderAlerts();
-  } catch (error) { $('#historyRows').replaceChildren(h('tr', null, h('td', { colspan: 6, class: 'empty-cell' }, friendly(error)))); }
+  } catch (error) { $('#historyRows').replaceChildren(h('tr', null, h('td', { colspan: 7, class: 'empty-cell' }, friendly(error)))); }
 }
 
 async function bulk(status) {

@@ -1,20 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Events · {{ app_name }}{% endblock %}
+{% block body_class %}fit-page{% endblock %}
 {% block content %}
-<section class="page-heading">
-  <div><h1>Events</h1></div>
-  <div class="heading-actions">
-    <div class="menu-wrap">
-      <button class="button button-secondary" id="columnsButton" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="columnsMenu">Columns</button>
-      <div class="menu-popover" id="columnsMenu" hidden></div>
-    </div>
-    <button class="button button-secondary" id="refreshEvents" type="button">Refresh</button>
-  </div>
-</section>
+<h1 class="sr-only">Events</h1>
 
 <div id="eventsProblem"></div>
 
-<section class="panel timeline-panel">
+<section class="panel timeline-panel" id="timelinePanel">
   <div class="panel-heading"><div><h2>Activity over time</h2><p class="muted" id="timelineNote">Loading…</p></div><span class="panel-tag" id="timelineTag"></span></div>
   <div class="zoom-info" id="zoomInfo" hidden>
     <span id="zoomText"></span>
@@ -26,8 +18,8 @@
 
 <section class="panel event-browser">
   {% set windows_on = sources.windows %}
-  {% if windows_on %}
   <div class="source-bar">
+  {% if windows_on %}
     {% if sources.sysmon %}
     <fieldset class="source-switch"><legend class="sr-only">Show events from</legend>
       {% for value, text in [('sysmon', 'Sysmon'), ('windows', 'Windows'), ('both', 'Both')] %}
@@ -36,20 +28,27 @@
     </fieldset>
     {% endif %}
     <div id="logFilterLabel"><div id="logFilter" data-all="All Windows logs" data-label="Windows logs" data-options='{{ sources.logs|tojson }}'></div></div>
-    <span class="source-problems" id="sourceProblems" role="status"></span>
-  </div>
   {% endif %}
+  <div id="typeFilterBox"><div id="typeFilter" data-all="All event types" data-label="Sysmon event types"></div></div>
+    <span class="source-problems" id="sourceProblems" role="status"></span>
+    <div class="bar-end">
+      <button class="button button-secondary button-small" id="chartToggle" type="button" aria-pressed="true" aria-controls="timelinePanel">Chart</button>
+      <div class="menu-wrap">
+        <button class="button button-secondary button-small" id="columnsButton" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="columnsMenu">Columns</button>
+        <div class="menu-popover" id="columnsMenu" hidden></div>
+      </div>
+      <button class="button button-secondary button-small" id="refreshEvents" type="button">Refresh</button>
+    </div>
+  </div>
   <form class="filter-toolbar" id="filterForm" data-windows="{{ '1' if sources.windows else '' }}" data-sysmon="{{ '1' if sources.sysmon else '' }}" data-color-rows="{{ '1' if sources.color_rows else '' }}" data-sysmon-color="{{ sources.sysmon_color }}" data-windows-color="{{ sources.windows_color }}" role="search" aria-label="Filter events">
-    <label class="search-box"><span class="sr-only">Search events</span><span aria-hidden="true">⌕</span>
-      <input id="searchInput" type="search" placeholder="Search, or filter: DestinationPort == 443" maxlength="500" autocomplete="off" title="Words: all must appear. Filters: id == 1 &amp;&amp; Image contains powershell. Use ==, !=, contains, &gt;, &lt;, and, or, not, brackets. A pasted date and time jumps to that moment."></label>
-    <div id="typeFilterBox"><div id="typeFilter" data-all="All event types" data-label="Sysmon event types"></div></div>
+    <div class="search-box"><button class="search-go" type="submit" title="Search" aria-label="Search">⌕</button>
+      <input aria-label="Search events" id="searchInput" type="search" placeholder="Search, or filter: DestinationPort == 443" maxlength="500" autocomplete="off" title="Words: all must appear. Filters: id == 1 &amp;&amp; Image contains powershell. Use ==, !=, contains, &gt;, &lt;, and, or, not, brackets. A pasted date and time jumps to that moment."></div>
     <label><span class="sr-only">Time</span><select class="select-control" id="timeMode">
       <option value="">Any time</option><option value="15">Last 15 minutes</option><option value="60">Last hour</option>
       <option value="1440">Last 24 hours</option><option value="10080">Last 7 days</option>
       <option value="around">Around a moment…</option><option value="custom">Custom range…</option></select></label>
     <label><span class="sr-only">Events per page</span><select class="select-control" id="pageSize">
       <option value="50">50 per page</option><option value="100" selected>100 per page</option><option value="250">250 per page</option><option value="500">500 per page</option></select></label>
-    <button class="button button-primary" type="submit">Search</button>
     <button class="button button-ghost" type="button" id="resetFilters">Reset</button>
     <div class="range-row" id="timeAround" hidden>
       <label class="range-field"><span>At</span><input class="text-control" id="atTime" type="datetime-local" step="1"></label>
@@ -65,20 +64,24 @@
     <progress id="progressBar"></progress><span id="progressText"></span>
     <button class="button button-secondary button-small" id="stopSearch" type="button">Stop</button>
   </div>
-  <div class="result-line"><span class="count-wrap"><button class="count-button" id="countButton" type="button" aria-expanded="false" aria-controls="countPanel" aria-describedby="countPop"><span class="result-count" id="resultCount" role="status" aria-live="polite">Loading…</span><span class="count-chevron" aria-hidden="true">▾</span></button><span class="count-pop" id="countPop" role="tooltip"></span></span>{% if sources.windows %}<span class="source-keys" id="sourceKey" hidden></span>{% endif %}<span id="searchNote" class="hint-inline"></span></div>
-  <div class="count-panel" id="countPanel" hidden></div>
   <div class="table-wrap event-table-wrap" aria-busy="false" id="tableWrap" tabindex="0" role="region" aria-label="Events table">
     <table class="event-table"><caption class="sr-only">Events, newest first</caption>
       <thead id="eventHead"></thead>
       <tbody id="eventRows"></tbody>
     </table>
   </div>
-  <div class="table-footer">
-    <span id="pageInfo">Page 1</span>
+  <div class="table-footer events-footer">
+  <div class="count-panel" id="countPanel" hidden></div>
     <div class="pagination-controls">
       <button class="button button-secondary button-small" id="newerPage" type="button">← Newer</button>
+      <span id="pageInfo">Page 1</span>
       <button class="button button-secondary button-small" id="olderPage" type="button">Older →</button>
     </div>
+    <div class="footer-counts">
+      <span id="searchState" class="search-state" role="status"></span>
+      <span class="count-wrap"><button class="count-button" id="countButton" type="button" aria-expanded="false" aria-controls="countPanel" aria-describedby="countPop"><span class="result-count" id="resultCount" role="status" aria-live="polite">Loading…</span><span class="count-chevron" aria-hidden="true">▾</span></button><span class="count-pop" id="countPop" role="tooltip"></span></span><span id="matchCount" class="result-count" hidden></span>
+    </div>
+    {% if sources.windows %}<span class="source-keys" id="sourceKey" hidden></span>{% endif %}<span id="searchNote" class="hint-inline"></span>
   </div>
 </section>
 {% include "partials/event_drawer.html" %}

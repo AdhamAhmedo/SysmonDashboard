@@ -4,6 +4,7 @@ Record numbers are separate in every log, so a page position is one record numbe
 A source is ``"sysmon"`` or the name of a Windows log.
 """
 import heapq
+import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
@@ -44,6 +45,9 @@ def _problem(source, error):
     reason = {"access_denied": "no permission. Run the dashboard as administrator.",
               "not_found": "not found on this computer."}.get(error.kind, "could not be read.")
     return f"{name}: {reason}"
+
+
+COUNT_BUDGET = 1.5     # seconds of reading per counting call
 
 
 def _convert(event, source):
@@ -112,6 +116,24 @@ def search(sources, text=None, since=None, until=None, limit=100, cursor=None, t
     return {"events": [events.to_list_item(e) for e in matches], "next_cursor": position if more else None,
             "more": more, "scanned": scanned, "scan_capped": capped, "problems": problems,
             "highlight": highlight}
+
+
+def count_matches(sources, text=None, since=None, until=None, cursor=None, types=None, budget=None):
+    """Count every event that matches. One call stops after a short time budget;
+    pass ``next_cursor`` back until ``done``."""
+    matcher, _ = field_filter.build(text)
+    deadline = time.monotonic() + (COUNT_BUDGET if budget is None else budget)
+    position = dict(cursor or {})
+    matched, problems, done = 0, [], True
+    for event, source in _merged(sources, position, events.PAGE_BATCH, since, until, problems, types):
+        position[source] = int(event["record_id"])
+        if not matcher or matcher(event):
+            matched += 1
+        if time.monotonic() >= deadline:
+            done = False
+            break
+    return {"matched": matched, "done": done, "next_cursor": None if done else position,
+            "problems": problems}
 
 
 def readable(sources):

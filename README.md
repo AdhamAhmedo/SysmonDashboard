@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.8.0">
-  <img alt="Version 2.8.0" src="https://img.shields.io/badge/version-2.8.0-2f75e8"></a>
+  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.8.1">
+  <img alt="Version 2.8.1" src="https://img.shields.io/badge/version-2.8.1-2f75e8"></a>
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
   <a href="https://github.com/AdhamAhmedo/SysmonDashboard/blob/main/LICENSE">
@@ -185,7 +185,7 @@ Newest events first, one page at a time, so even a huge log stays fast.
 * The bottom bar shows the events **shown**, the **total**, and how many are **matching** the search, type and time. **Chart** hides the activity chart. **Stop** ends a running search. **Filter** and **Exclude** in the event details wait for **Search** (changeable in Settings).
 * **Type** filters by one event ID or a group. **Time** offers recent periods, **Around a moment** (one exact time plus a tolerance), or a custom From/To, exact to the second.
 * **Timeline:** click a bar to zoom in, down to single seconds.
-* **Columns** shows and hides columns. **+** beside a field in the event details adds it as a column. Drag a column edge to resize it, or choose **Fit to screen**.
+* **Columns** shows and hides columns. **+** beside a field in the event details adds it as a column. Select a column title to move or hide it, drag a title to reorder, drag an edge to resize, or choose **Fit to screen**.
 * **Click a row** for the details panel:
   * **Details:** a one-line description and every field, grouped. Words you searched for are highlighted. The **⋯ menu** has *Which Sysmon rule recorded this?*, *Copy fields* and *Copy raw XML*.
   * **Raw XML:** the log entry as Windows stored it.

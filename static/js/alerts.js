@@ -13,6 +13,7 @@ function showTab(name) {
     $(`#tab-${key}`).setAttribute('aria-selected', String(active));
     $(`#panel-${key}`).hidden = !active;
   });
+  if (name === 'alerts') loadHistory();
   history.replaceState(null, '', name === 'alerts' ? location.pathname : `#${name}`);
 }
 
@@ -395,6 +396,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (['rules', 'library'].includes(hash)) showTab(hash);
   // refresh quietly: never while something is open, selected or being typed
   setInterval(() => {
-    if (!document.hidden && !EventDetail.isOpen() && !$('dialog[open]') && S.tab === 'alerts' && !S.selected.size) { loadMonitor(); loadHistory(); }
-  }, 30000);
+    if (!document.hidden && !EventDetail.isOpen() && !$('dialog[open]') && !S.selected.size) { loadMonitor(); loadHistory(); }     // the tab count stays current
+  }, 10000);
 });

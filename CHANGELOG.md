@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.8.1 - 2026-12-26
+
+A denser screen and clearer filtering.
+
+### Added
+- **Column Order:** Drag a column title, or select it to move or hide the column.
+- **Filter Marks:** A field used to filter, exclude or add a column stays marked.
+- **Chart Height:** Drag the line under the chart.
+
+### Changed
+- **All Columns:** Every column can be hidden, including **What happened**.
+- **More Room:** The top bar, bottom bar, buttons and rows are smaller.
+- **Buttons:** Time is in the top row, and **Chart** is an icon.
+- **Search at Once:** The event details stay open.
+- **Alerts Page:** Smaller layout, with the monitor state beside the buttons.
+- **Log List:** A long list of Windows logs scrolls in its own box.
+
+### Fixed
+- **New Alerts:** They appear sooner and on every Alerts tab. Events are checked every 10 seconds.
+
 ## 2.8.0 - 2026-12-25
 
 Choose the columns you need.

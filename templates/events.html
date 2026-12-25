@@ -15,6 +15,7 @@
   </div>
   <div class="event-timeline" id="eventTimeline" role="group" aria-label="Events over time. Each bar is a button: select one to zoom in."></div>
   <div class="timeline-axis"><span id="timelineStart"></span><span id="timelineEnd"></span></div>
+  <div class="chart-grip" id="chartGrip" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Chart height" aria-valuemin="24" aria-valuemax="260" aria-valuenow="44" title="Drag to resize the chart"></div>
 </section>
 
 <section class="panel event-browser">
@@ -33,9 +34,12 @@
   <div id="typeFilterBox"><div id="typeFilter" data-all="All event types" data-label="Sysmon event types"></div></div>
     <span class="source-problems" id="sourceProblems" role="status"></span>
     <div class="bar-end">
-      <button class="button button-secondary button-small chart-toggle" id="chartToggle" type="button" aria-pressed="true" aria-controls="timelinePanel" title="Hide the chart">
-        <svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg>
-        <svg class="eye-shut" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10s3.5 5 9 5 9-5 9-5M12 15v3M6 14l-2 3M18 14l2 3"/></svg>Chart</button>
+      <label class="time-pick is-any" title="Time"><span class="sr-only">Time</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><select class="select-control" id="timeMode">
+      <option value="">Any time</option><option value="15">Last 15 minutes</option><option value="60">Last hour</option>
+      <option value="1440">Last 24 hours</option><option value="10080">Last 7 days</option>
+      <option value="around">Around a moment…</option><option value="custom">Custom range…</option></select></label>
+      <button class="button button-secondary button-small icon-button chart-toggle" id="chartToggle" type="button" aria-pressed="true" aria-controls="timelinePanel" aria-label="Chart" title="Hide the chart">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M3 20h18"/></svg></button>
       <div class="menu-wrap">
         <button class="button button-secondary button-small" id="columnsButton" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="columnsMenu">Columns</button>
         <div class="menu-popover" id="columnsMenu" hidden></div>
@@ -47,10 +51,7 @@
   <form class="filter-toolbar" id="filterForm" data-windows="{{ '1' if sources.windows else '' }}" data-sysmon="{{ '1' if sources.sysmon else '' }}" data-color-rows="{{ '1' if sources.color_rows else '' }}" data-sysmon-color="{{ sources.sysmon_color }}" data-windows-color="{{ sources.windows_color }}" role="search" aria-label="Filter events">
     <div class="search-box"><button class="search-go" type="submit" title="Search" aria-label="Search">⌕</button>
       <input aria-label="Search events" id="searchInput" type="search" placeholder="Search, or filter: DestinationPort == 443" maxlength="500" autocomplete="off" title="Words: all must appear. Filters: id == 1 &amp;&amp; Image contains powershell. Use ==, !=, contains, &gt;, &lt;, and, or, not, brackets. A pasted date and time jumps to that moment."></div>
-    <label class="time-pick is-any" title="Time"><span class="sr-only">Time</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><select class="select-control" id="timeMode">
-      <option value="">Any time</option><option value="15">Last 15 minutes</option><option value="60">Last hour</option>
-      <option value="1440">Last 24 hours</option><option value="10080">Last 7 days</option>
-      <option value="around">Around a moment…</option><option value="custom">Custom range…</option></select></label>
+    
     <div class="range-row" id="timeAround" hidden>
       <label class="range-field"><span>At</span><input class="text-control" id="atTime" type="datetime-local" step="1"></label>
       <label class="range-field"><span>Within</span><select class="select-control" id="atTol">

@@ -11,9 +11,9 @@ const TYPE_OPTIONS = [
 ];
 
 const COLUMNS = [
-  { key: 'time', label: 'Time', fixed: true }, { key: 'log', label: 'Source', on: true }, { key: 'type', label: 'Type', on: true }, { key: 'process', label: 'Program', on: true },
+  { key: 'time', label: 'Time', on: true }, { key: 'log', label: 'Source', on: true }, { key: 'type', label: 'Type', on: true }, { key: 'process', label: 'Program', on: true },
   { key: 'user', label: 'User', on: false }, { key: 'src', label: 'Source address:port', on: true }, { key: 'dst', label: 'Destination address:port', on: true },
-  { key: 'proto', label: 'Protocol', on: false }, { key: 'details', label: 'What happened', fixed: true },
+  { key: 'proto', label: 'Protocol', on: false }, { key: 'details', label: 'What happened', on: true },
 ];
 const FILTER_KEYS = ['view', 'log', 'q', 'type', 'mode', 'at', 'tol', 'from', 'to', 'size'];
 
@@ -39,6 +39,7 @@ function addFieldColumn(name) {
   toast(`Column added: ${name}`, 'success');
   renderColumnsMenu();
   loadPage();
+  markFields();
 }
 function deleteFieldColumn(name) {
   store('eventFieldColumns', stored('eventFieldColumns', []).filter((n) => n !== name));
@@ -78,10 +79,43 @@ function applyWidths() {
   table.prepend(h('colgroup', null, first, cols));
   if (mode === 'custom') table.style.width = `${columns.reduce((total, c) => total + (widths[c.key] || 160), 56)}px`;
 }
+/* Put one column where another is now. */
+function moveColumn(key, target) {
+  const order = availableColumns().map((c) => c.key);
+  const from = order.indexOf(key), to = order.indexOf(target);
+  if (from < 0 || to < 0 || from === to) return;
+  order.splice(to, 0, ...order.splice(from, 1));
+  store('eventColumnOrder', order);
+  renderColumnsMenu(); renderTable();
+}
+function closeColumnMenu() { $('#headMenu')?.remove(); }
+function openColumnMenu(column, anchor) {
+  closeColumnMenu();
+  const shown = visibleColumns().map((c) => c.key), at = shown.indexOf(column.key);
+  const item = (text, disabled, run) => h('button', { type: 'button', class: 'menu-item', disabled, onClick: () => {
+    closeColumnMenu(); run(); $(`#eventHead th[data-key="${column.key}"] .col-title`)?.focus(); } }, text);
+  const menu = h('div', { class: 'menu-popover head-menu', id: 'headMenu' },
+    item('Move left', at === 0, () => moveColumn(column.key, shown[at - 1])),
+    item('Move right', at === shown.length - 1, () => moveColumn(column.key, shown[at + 1])),
+    item('Hide column', shown.length === 1, () => { saveColumns({ ...savedColumns(), [column.key]: false }); renderColumnsMenu(); renderTable(); }));
+  document.body.append(menu);
+  const box = anchor.getBoundingClientRect();
+  menu.style.top = `${box.bottom + 4}px`;
+  menu.style.left = `${Math.min(box.left, innerWidth - menu.offsetWidth - 8)}px`;
+  menu.querySelector('button:not(:disabled)')?.focus();
+}
+document.addEventListener('click', (e) => { if (!e.target.closest('#headMenu')) closeColumnMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeColumnMenu(); });
+
 function headCell(column) {
   const grip = h('span', { class: 'col-grip', tabindex: '0', role: 'button',
     'aria-label': `Width of ${column.label}. Left and right arrows change it.` });
-  const th = h('th', { scope: 'col', 'data-key': column.key, title: column.label }, column.field ? column.label : column.label.toUpperCase(), grip);
+  const title = h('button', { type: 'button', class: 'col-title', 'aria-haspopup': 'true', onClick: (e) => { e.stopPropagation(); openColumnMenu(column, title); } },
+    column.field ? column.label : column.label.toUpperCase());
+  const th = h('th', { scope: 'col', 'data-key': column.key, title: column.label, draggable: 'true' }, title, grip);
+  th.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/column', column.key));
+  th.addEventListener('dragover', (e) => e.preventDefault());
+  th.addEventListener('drop', (e) => { e.preventDefault(); moveColumn(e.dataTransfer.getData('text/column'), column.key); });
   const width = () => th.getBoundingClientRect().width;
   grip.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -104,11 +138,16 @@ function savedColumns() {
 /* The Source column exists only when Windows logs are on. */
 function availableColumns() {
   const added = stored('eventFieldColumns', []).map((name) => ({ key: `f:${name}`, label: name, on: true, field: name }));
-  return [...COLUMNS.slice(0, -1), ...added, COLUMNS[COLUMNS.length - 1]].filter((c) => c.key !== 'log' || windowsOn());
+  const all = [...COLUMNS.slice(0, -1), ...added, COLUMNS[COLUMNS.length - 1]];
+  const order = stored('eventColumnOrder', []);
+  const sorted = order.map((key) => all.find((c) => c.key === key)).filter(Boolean);
+  all.forEach((c, index) => { if (!sorted.includes(c)) sorted.splice(index, 0, c); });     // new columns keep their usual place
+  return sorted.filter((c) => c.key !== 'log' || windowsOn());
 }
 function visibleColumns() {
   const saved = savedColumns();
-  return availableColumns().filter((c) => c.fixed || (saved && c.key in saved ? saved[c.key] : c.on));
+  const shown = availableColumns().filter((c) => (saved && c.key in saved ? saved[c.key] : c.on));
+  return shown.length ? shown : availableColumns().filter((c) => c.key === 'time');
 }
 
 /* ---------- row colors: one for Sysmon, one for Windows ---------- */
@@ -160,9 +199,9 @@ function saveColumns(map) { safeStorage((s) => s.setItem('eventColumns', JSON.st
 function renderColumnsMenu() {
   const menu = clear($('#columnsMenu'));
   const shown = new Set(visibleColumns().map((c) => c.key));
-  const optional = availableColumns().filter((c) => !c.fixed);
+  const optional = availableColumns();
   const item = (c) => {
-    const check = h('label', { class: 'menu-check' }, h('input', { type: 'checkbox', checked: shown.has(c.key), onChange: (e) => {
+    const check = h('label', { class: 'menu-check' }, h('input', { type: 'checkbox', checked: shown.has(c.key), disabled: shown.has(c.key) && shown.size === 1, onChange: (e) => {
       saveColumns({ ...savedColumns(), ...Object.fromEntries(optional.map((x) => [x.key, x.key === c.key ? e.target.checked : shown.has(x.key)])) });
       renderColumnsMenu(); renderTable(); if (c.field && e.target.checked) loadPage(); $(`#columnsMenu input[data-key="${c.key}"]`)?.focus(); } }), ` ${c.label}`);
     check.firstChild.dataset.key = c.key;
@@ -178,7 +217,7 @@ function renderColumnsMenu() {
     [['auto', 'Automatic'], ['fit', 'Fit to screen'], ...(mode === 'custom' ? [['custom', 'Custom']] : [])]
       .map(([value, text]) => h('option', { value, selected: value === mode }, text)));
   menu.append(h('hr'), h('small', null, 'Widths'), choose,
-    h('small', null, 'Drag a column edge to resize. A field in the event details can be added as a column.'));
+    h('small', null, 'Select a column title to move or hide it. Drag a title to reorder, or an edge to resize. + in the event details adds a column.'));
 }
 
 /* ---------- filters: controls <-> URL ---------- */
@@ -263,6 +302,8 @@ function hasNarrowFilters(f = readFilters()) { return Boolean(f.type || f.mode);
 function detectMoment(text) {
   let t = String(text || '').trim().replace(/^["'“”]+|["'“”]+$/g, '');
   if (!t || t.length > 40) return null;
+  // the table leaves out this year: "Nov 28, 12:23:20 PM" or "28 Nov, 12:23:20"
+  t = t.replace(/^([A-Za-z]{3,}\.? \d{1,2}|\d{1,2} [A-Za-z]{3,}\.?)(?:,| at)? (?=\d{1,2}:)/, `$1 ${new Date().getFullYear()} `);
   if (/^\d{1,2}:\d{2}(:\d{2})?\s*([AP]M)?$/i.test(t)) t = `${new Date().toDateString()} ${t}`;
   else if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(t) && !/[zZ+]/.test(t)) t = `${t.replace(' ', 'T')}Z`;   // Sysmon's UtcTime is UTC
   else if (!/\d{1,2}:\d{2}/.test(t)) return null;
@@ -283,9 +324,17 @@ function showProblem(error) {
 }
 
 /* ---------- table ---------- */
+/* The year is left out when it is this year; the full time is on hover. */
+function shortTime(value) {
+  const date = parseTime(value);
+  if (!date) return value || '—';
+  const year = date.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' };
+  return date.toLocaleString([], { ...year, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
 function cellFor(column, event) {
   switch (column.key) {
-    case 'time': return h('td', { class: 'event-time' }, formatTime(event.time));
+    case 'time': return h('td', { class: 'event-time', title: formatTime(event.time) }, shortTime(event.time));
     case 'log': return h('td', { class: 'nowrap' }, h('span', { class: `badge source-badge ${event.source ? 'is-windows' : ''} c-${event.source ? rowColors().windows : rowColors().sysmon}` }, event.source ? event.log : 'Sysmon'));
     case 'type': return h('td', { class: 'nowrap' }, h('span', { class: 'event-id' }, event.id), ' ', h('span', { class: 'type-name' }, typeName(event)));
     case 'process': return h('td', { class: 'nowrap' }, event.process || '—');
@@ -521,6 +570,30 @@ function setupChartToggle() {
   });
 }
 
+/* ---------- chart height: drag the line under it, or use the arrow keys ---------- */
+function setupChartResize() {
+  const grip = $('#chartGrip'), chart = $('#eventTimeline');
+  const set = (pixels) => {
+    const height = Math.max(24, Math.min(260, Math.round(pixels)));
+    chart.style.height = chart.style.minHeight = `${height}px`;
+    grip.setAttribute('aria-valuenow', height);
+    return height;
+  };
+  set(stored('eventChartHeight', 44));
+  grip.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    store('eventChartHeight', set(Number(grip.getAttribute('aria-valuenow')) + (e.key === 'ArrowDown' ? 12 : -12)));
+  });
+  grip.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const y = e.clientY, start = Number(grip.getAttribute('aria-valuenow'));
+    const move = (m) => store('eventChartHeight', set(start + m.clientY - y));
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
+  });
+}
+
 /* ---------- deep links: /events?record=ID or /events?alert=ID ---------- */
 async function openFromUrl(params) {
   const alertId = params.get('alert');
@@ -559,7 +632,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#zoomOut').addEventListener('click', () => { $('#timeMode').value = ''; showTimeInputs(); startOver(); });
   $('#olderPage').addEventListener('click', goOlder);
   $('#newerPage').addEventListener('click', goNewer);
-  $('#searchInput').addEventListener('input', () => { $('#pendingSearch').hidden = true; });
+  $('#searchInput').addEventListener('input', () => { $('#pendingSearch').hidden = true; markFields(); });
   $('#pendingRun').addEventListener('click', () => { EventDetail.close(); startOver(); });
   $('#stopSearch').addEventListener('click', stopSearch);
   const columnsButton = $('#columnsButton'), columnsMenu = $('#columnsMenu');
@@ -569,25 +642,43 @@ document.addEventListener('DOMContentLoaded', () => {
   state.applied = readFilters();
   setupCounts();
   setupChartToggle();
+  setupChartResize();
   loadPage(); loadTimeline(); loadCounts(); loadMatches();
   openFromUrl(deepLink);
 });
 
 /* "Filter" and "Exclude" on a field in the event details: adds to the search box, like Wireshark.
    The search runs at once only when that setting is on. */
-function applyFieldFilter(name, value, exclude) {
+function fieldPart(name, value, exclude) {
   let text = String(value);
   let operator = '==';
   const quote = text.includes('"') ? "'" : '"';
   if (text.includes(quote) || text.length > 200) { text = text.split(quote)[0].slice(0, 200); operator = 'contains'; }
-  const part = `${exclude ? 'not ' : ''}${name} ${operator} ${quote}${text}${quote}`;
+  return `${exclude ? 'not ' : ''}${name} ${operator} ${quote}${text}${quote}`;
+}
+/* Is this exact condition in the search box? "not X" does not count as "X". */
+function inSearch(part) {
+  const text = $('#searchInput').value;
+  const at = text.indexOf(part);
+  return at >= 0 && (part.startsWith('not ') || !text.slice(0, at).endsWith('not '));
+}
+function hasColumn(name) { return visibleColumns().some((c) => c.field === name); }
+/* Keeps the marks on the fields of the open event up to date. */
+function markFields() {
+  $$('#eventDrawer [data-part]').forEach((b) => b.setAttribute('aria-pressed', String(inSearch(b.dataset.part))));
+  $$('#eventDrawer [data-column]').forEach((b) => b.setAttribute('aria-pressed', String(hasColumn(b.dataset.column))));
+}
+
+function applyFieldFilter(name, value, exclude) {
+  const part = fieldPart(name, value, exclude);
   const now = $('#searchInput').value.trim();
   if (now === part || now.endsWith(`&& ${part}`)) { showPending(); return; }
   const isFilter = /==|!=|&&|\|\||\bcontains\b/.test(now);
   const before = !now ? '' : (isFilter ? (/\bor\b|\|\|/.test(now) ? `(${now}) && ` : `${now} && `) : `${now.split(/\s+/).join(' && ')} && `);
   $('#searchInput').value = before + part;
-  if (safeStorage((s) => s.getItem('instantSearch')) === 'on') { EventDetail.close(); startOver(); return; }
+  if (safeStorage((s) => s.getItem('instantSearch')) === 'on') { startOver(); markFields(); return; }     // the details stay open
   showPending();
+  markFields();
 }
 
 /* The waiting search, shown in the details panel so nothing has to be closed to see it. */

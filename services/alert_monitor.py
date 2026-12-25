@@ -16,7 +16,7 @@ MAX_EVENTS_PER_CYCLE = 5000
 
 
 class AlertMonitor:
-    def __init__(self, interval=30):
+    def __init__(self, interval=10):
         self.interval = interval
         self._thread = None
         self._stop = threading.Event()

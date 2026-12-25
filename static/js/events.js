@@ -22,11 +22,90 @@ let logPicker = null;     // only when Windows logs are on
 const split = (text) => (text ? text.split(',') : []);
 
 /* ---------- columns ---------- */
+function stored(key, fallback) {
+  try { return JSON.parse(safeStorage((s) => s.getItem(key)) || 'null') || fallback; } catch (error) { return fallback; }
+}
+function store(key, value) { safeStorage((s) => s.setItem(key, JSON.stringify(value))); }
+
+/* ---------- added columns and widths ---------- */
+const MAX_FIELDS = 10;
+const WEIGHTS = { time: 19, log: 8, type: 14, process: 10, user: 10, src: 12, dst: 12, proto: 7, details: 22 };
+
+function addFieldColumn(name) {
+  const names = stored('eventFieldColumns', []);
+  if (!names.includes(name) && names.length >= MAX_FIELDS) { toast(`No more than ${MAX_FIELDS} added columns.`, 'error'); return; }
+  if (!names.includes(name)) store('eventFieldColumns', [...names, name]);
+  store('eventColumns', { ...savedColumns(), [`f:${name}`]: true });
+  toast(`Column added: ${name}`, 'success');
+  renderColumnsMenu();
+  loadPage();
+}
+function deleteFieldColumn(name) {
+  store('eventFieldColumns', stored('eventFieldColumns', []).filter((n) => n !== name));
+  const widths = stored('eventColumnWidths', {});
+  delete widths[`f:${name}`];
+  store('eventColumnWidths', widths);
+  renderColumnsMenu(); renderTable();
+}
+
+/* Widths: automatic, fitted to the screen, or set by hand. */
+function widthMode() { return stored('eventWidthMode', 'auto'); }
+function setWidth(key, pixels) {
+  const widths = stored('eventColumnWidths', {});
+  if (widthMode() !== 'custom') {      // start from what is on the screen
+    $$('#eventHead th[data-key]').forEach((th) => { widths[th.dataset.key] = Math.round(th.getBoundingClientRect().width); });
+    store('eventWidthMode', 'custom');
+  }
+  widths[key] = Math.max(48, Math.min(1200, Math.round(pixels)));
+  store('eventColumnWidths', widths);
+  applyWidths(); renderColumnsMenu();
+}
+function applyWidths() {
+  const table = $('.event-table'), mode = widthMode(), columns = visibleColumns();
+  const widths = stored('eventColumnWidths', {});
+  const sum = columns.reduce((total, c) => total + (WEIGHTS[c.key] || 14), 0);
+  table.classList.toggle('is-fixed', mode !== 'auto');
+  table.classList.toggle('is-fit', mode === 'fit');
+  table.style.width = '';
+  $('colgroup', table)?.remove();
+  if (mode === 'auto') return;
+  const cols = columns.map((c) => {
+    const col = h('col');
+    col.style.width = mode === 'fit' ? `${((WEIGHTS[c.key] || 14) / sum) * 100}%` : `${widths[c.key] || 160}px`;
+    return col;
+  });
+  const first = h('col'); first.style.width = '56px';
+  table.prepend(h('colgroup', null, first, cols));
+  if (mode === 'custom') table.style.width = `${columns.reduce((total, c) => total + (widths[c.key] || 160), 56)}px`;
+}
+function headCell(column) {
+  const grip = h('span', { class: 'col-grip', tabindex: '0', role: 'button',
+    'aria-label': `Width of ${column.label}. Left and right arrows change it.` });
+  const th = h('th', { scope: 'col', 'data-key': column.key, title: column.label }, column.field ? column.label : column.label.toUpperCase(), grip);
+  const width = () => th.getBoundingClientRect().width;
+  grip.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault(); e.stopPropagation();
+    setWidth(column.key, width() + (e.key === 'ArrowLeft' ? -16 : 16));
+  });
+  grip.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const x = e.clientX, start = width();
+    const move = (m) => setWidth(column.key, start + m.clientX - x);
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
+  });
+  return th;
+}
+
 function savedColumns() {
   try { return JSON.parse(safeStorage((s) => s.getItem('eventColumns')) || 'null'); } catch (error) { return null; }
 }
 /* The Source column exists only when Windows logs are on. */
-function availableColumns() { return COLUMNS.filter((c) => c.key !== 'log' || windowsOn()); }
+function availableColumns() {
+  const added = stored('eventFieldColumns', []).map((name) => ({ key: `f:${name}`, label: name, on: true, field: name }));
+  return [...COLUMNS.slice(0, -1), ...added, COLUMNS[COLUMNS.length - 1]].filter((c) => c.key !== 'log' || windowsOn());
+}
 function visibleColumns() {
   const saved = savedColumns();
   return availableColumns().filter((c) => c.fixed || (saved && c.key in saved ? saved[c.key] : c.on));
@@ -81,10 +160,25 @@ function saveColumns(map) { safeStorage((s) => s.setItem('eventColumns', JSON.st
 function renderColumnsMenu() {
   const menu = clear($('#columnsMenu'));
   const shown = new Set(visibleColumns().map((c) => c.key));
-  availableColumns().filter((c) => !c.fixed).forEach((c) => menu.append(h('label', { class: 'menu-check' },
-    h('input', { type: 'checkbox', checked: shown.has(c.key), onChange: (e) => {
-      const map = { ...savedColumns(), ...Object.fromEntries(availableColumns().filter((x) => !x.fixed).map((x) => [x.key, x.key === c.key ? e.target.checked : shown.has(x.key)])) };
-      saveColumns(map); renderColumnsMenu(); renderTable(); } }), ` ${c.label}`)));
+  const optional = availableColumns().filter((c) => !c.fixed);
+  const item = (c) => {
+    const check = h('label', { class: 'menu-check' }, h('input', { type: 'checkbox', checked: shown.has(c.key), onChange: (e) => {
+      saveColumns({ ...savedColumns(), ...Object.fromEntries(optional.map((x) => [x.key, x.key === c.key ? e.target.checked : shown.has(x.key)])) });
+      renderColumnsMenu(); renderTable(); if (c.field && e.target.checked) loadPage(); $(`#columnsMenu input[data-key="${c.key}"]`)?.focus(); } }), ` ${c.label}`);
+    check.firstChild.dataset.key = c.key;
+    return h('div', { class: 'column-item' }, check, c.field ? h('button', { type: 'button', class: 'column-delete', title: `Delete ${c.label}`,
+      'aria-label': `Delete column ${c.label}`, onClick: (e) => { e.stopPropagation(); deleteFieldColumn(c.field); } }, '×') : null);
+  };
+  [['Shown', optional.filter((c) => shown.has(c.key))], ['Hidden', optional.filter((c) => !shown.has(c.key))]]
+    .filter(([, list]) => list.length)
+    .forEach(([title, list]) => menu.append(h('small', null, title), ...list.map(item)));
+  const mode = widthMode();
+  const choose = h('select', { class: 'select-control', 'aria-label': 'Column widths', onChange: (e) => {
+    store('eventWidthMode', e.target.value); renderColumnsMenu(); renderTable(); } },
+    [['auto', 'Automatic'], ['fit', 'Fit to screen'], ...(mode === 'custom' ? [['custom', 'Custom']] : [])]
+      .map(([value, text]) => h('option', { value, selected: value === mode }, text)));
+  menu.append(h('hr'), h('small', null, 'Widths'), choose,
+    h('small', null, 'Drag a column edge to resize. A field in the event details can be added as a column.'));
 }
 
 /* ---------- filters: controls <-> URL ---------- */
@@ -199,13 +293,16 @@ function cellFor(column, event) {
     case 'src': return h('td', { class: 'nowrap mono-cell' }, event.src || '—');
     case 'dst': return h('td', { class: 'nowrap mono-cell' }, event.dst || '—');
     case 'proto': return h('td', { class: 'nowrap' }, event.proto || '—');
-    default: return h('td', { class: 'event-summary-cell', title: event.details }, event.details);
+    default: {
+      const text = column.field ? (event.extra?.[column.field] || '—') : event.details;
+      return h('td', { class: column.field ? 'field-cell' : 'event-summary-cell', title: text }, text);
+    }
   }
 }
 
 function renderTable() {
   const columns = visibleColumns();
-  $('#eventHead').replaceChildren(h('tr', null, h('th', { scope: 'col', class: 'row-number' }, '#'), columns.map((c) => h('th', { scope: 'col' }, c.label.toUpperCase()))));
+  $('#eventHead').replaceChildren(h('tr', null, h('th', { scope: 'col', class: 'row-number' }, '#'), columns.map(headCell)));
   const rows = [];
   const colors = rowColors();
   renderColorKey();
@@ -224,6 +321,8 @@ function renderTable() {
     row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(index); } });
     rows.push(row);
   });
+  if (widthMode() !== 'auto') rows.forEach((row) => [...row.cells].forEach((td) => { td.title = td.title || td.textContent; }));
+  applyWidths();
   $('#eventRows').replaceChildren(...rows);   // swapped in one step: the page never collapses, so it never jumps
 }
 
@@ -278,6 +377,8 @@ async function loadPage({ append = false } = {}) {
       const params = sourceParams(typeParams(timeParams(new URLSearchParams(), f), f), f);
       params.set('limit', String(Math.max(1, limit - collected.length)));
       if (f.q) params.set('q', f.q);
+      const added = visibleColumns().filter((c) => c.field).map((c) => c.field);
+      if (added.length) params.set('fields', added.join(','));
       if (cursor) params.set(typeof cursor === 'object' ? 'cursor' : 'before', typeof cursor === 'object' ? JSON.stringify(cursor) : cursor);
       const data = await api(`/api/events?${params}`);
       if (mine !== state.requestId) return;

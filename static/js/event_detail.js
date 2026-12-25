@@ -149,7 +149,8 @@ const EventDetail = (() => {
     if (typeof applyFieldFilter === 'function' && /^[A-Za-z_][A-Za-z0-9_.]*$/.test(name) && typeof value === 'string' && value && !/[\r\n]/.test(value)) {
       row.classList.add('has-filter');
       row.append(h('span', { class: 'field-actions' }, [['=', 'Filter', false], ['≠', 'Exclude', true]].map(([sign, word, exclude]) =>
-        h('button', { type: 'button', class: 'field-action', title: `${word} ${name}`, 'aria-label': `${word} ${name}`, onClick: () => applyFieldFilter(name, value, exclude) }, sign))));
+        h('button', { type: 'button', class: 'field-action', title: `${word} ${name}`, 'aria-label': `${word} ${name}`, onClick: () => applyFieldFilter(name, value, exclude) }, sign)),
+        typeof addFieldColumn === 'function' ? h('button', { type: 'button', class: 'field-action', title: `Add column ${name}`, 'aria-label': `Add column ${name}`, onClick: () => addFieldColumn(name) }, '+') : null));
     }
     return row;
   }

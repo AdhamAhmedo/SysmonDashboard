@@ -97,7 +97,7 @@ def _merged(sources, cursor, size, since, until, problems, types=None):
         raise events.EventLogError(" ".join(problems), errors[0].kind)
 
 
-def search(sources, text=None, since=None, until=None, limit=100, cursor=None, types=None):
+def search(sources, text=None, since=None, until=None, limit=100, cursor=None, types=None, fields=()):
     matcher, highlight = field_filter.build(text)
     size = events.PAGE_BATCH if matcher else limit + 1
     position = dict(cursor or {})
@@ -113,7 +113,7 @@ def search(sources, text=None, since=None, until=None, limit=100, cursor=None, t
         position[source] = int(event["record_id"])
         if not matcher or matcher(event):
             matches.append(event)
-    return {"events": [events.to_list_item(e) for e in matches], "next_cursor": position if more else None,
+    return {"events": [events.to_list_item(e, fields) for e in matches], "next_cursor": position if more else None,
             "more": more, "scanned": scanned, "scan_capped": capped, "problems": problems,
             "highlight": highlight}
 

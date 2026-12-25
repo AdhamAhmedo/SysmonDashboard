@@ -1,5 +1,7 @@
 import json
 
+import re
+
 from flask import Blueprint, jsonify, render_template, request
 
 from routes.common import api, event_filters
@@ -22,6 +24,10 @@ def _cursor():
 events_bp = Blueprint("events", __name__)
 
 
+FIELD_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]{0,63}$")
+MAX_FIELDS = 10      # added columns
+
+
 @events_bp.route("/events")
 def events_page():
     return render_template("events.html", active_page="events", sources=log_sources.describe())
@@ -37,12 +43,13 @@ def list_events():
     if len(text) > 500:
         raise InputError("The search is too long.")
     sources = _sources()
+    fields = [name for name in request.args.get("fields", "").split(",") if FIELD_NAME.match(name)][:MAX_FIELDS]
     if sources == [combined_events.SYSMON]:
         result = event_service.search_events(ids=ids, text=text or None, since=since,
-                                             before=before, limit=limit, until=until)
+                                             before=before, limit=limit, until=until, fields=fields)
     else:
         result = combined_events.search(sources, text=text or None, since=since, until=until,
-                                        limit=limit, cursor=_cursor(), types=ids)
+                                        limit=limit, cursor=_cursor(), types=ids, fields=fields)
     return jsonify({"success": True, **result})
 
 

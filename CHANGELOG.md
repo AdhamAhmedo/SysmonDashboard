@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.8.0 - 2026-12-25
+
+Choose the columns you need.
+
+### Added
+- **Field Columns:** Select **+** beside a field in the event details to add it to the table. Delete it from **Columns**.
+- **Column Widths:** Drag a column edge to resize it.
+- **Fit to Screen:** All columns fit at once. Long text is cut and shows in full on hover.
+
+### Changed
+- **Columns Menu:** Shown and hidden columns are listed separately.
+
 ## 2.7.1 - 2026-12-25
 
 A tidier Events page and calmer filtering.

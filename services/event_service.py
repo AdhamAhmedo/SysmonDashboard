@@ -311,12 +311,14 @@ def pretty_raw(raw):
     return ET.tostring(node, encoding="unicode").strip()
 
 
-def to_list_item(event):
+def to_list_item(event, fields=()):
     """What the Event Explorer table needs (no fields, no raw XML)."""
     item = {key: event.get(key, "") for key in
             ("key", "id", "time", "record_id", "computer", "provider", "details", "process",
              "user", "proto", "src", "dst")}
     item.update({key: event[key] for key in ("source", "log", "type_name") if key in event})   # set in mixed views
+    if fields:       # columns the person added from the event details
+        item["extra"] = {name: _flat(event["fields"][name]) for name in fields if name in event["fields"]}
     return item
 
 
@@ -341,7 +343,7 @@ def parse_search_terms(text):
 
 
 def search_events(ids=None, text=None, since=None, before=None, limit=100, scan_cap=None,
-                  until=None):
+                  until=None, fields=()):
     """One page of events, newest first.
 
     Returns a dict with ``events``, ``next_cursor`` (pass back as ``before``),
@@ -392,7 +394,7 @@ def search_events(ids=None, text=None, since=None, before=None, limit=100, scan_
     elif capped:
         next_cursor = cursor
     return {
-        "events": [to_list_item(e) for e in matches[:limit]],
+        "events": [to_list_item(e, fields) for e in matches[:limit]],
         "next_cursor": next_cursor,
         "more": bool(more),
         "scanned": scanned,

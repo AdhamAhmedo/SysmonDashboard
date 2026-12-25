@@ -545,3 +545,20 @@ button.count-row:hover { background: rgba(75,145,255,.12); }
 ::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 8px; background: rgba(122,153,194,.32); background-clip: padding-box; min-height: 36px; min-width: 36px; }
 ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: rgba(122,170,240,.7); }
 @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: rgba(122,153,194,.32) transparent; } }
+
+/* 2.8.0: columns */
+#columnsMenu { max-height: 70vh; overflow: auto; width: 270px; }
+#columnsMenu select { width: calc(100% - 16px); margin: 0 8px 4px; }
+.column-item { display: flex; align-items: center; }
+.column-item .menu-check { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.column-delete { padding: 4px 10px; border: 0; border-radius: 6px; color: #f2b3b7; background: transparent; font-size: 16px; cursor: pointer; }
+.column-delete:hover { background: rgba(240,113,120,.18); }
+.event-table thead th[data-key] { padding-right: 16px; }
+.col-grip { position: absolute; top: 0; right: 0; width: 9px; height: 100%; cursor: col-resize; touch-action: none; }
+.col-grip::after { content: ""; position: absolute; top: 25%; right: 3px; width: 2px; height: 50%; background: var(--border); }
+.col-grip:hover::after, .col-grip:focus-visible::after { background: var(--blue); }
+.field-cell { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.event-table.is-fixed { table-layout: fixed; }
+.event-table.is-fit { width: 100%; }
+.event-table.is-fixed td, .event-table.is-fixed th { min-width: 0; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.event-table.is-fit td, .event-table.is-fit th { padding-left: 6px; padding-right: 6px; }

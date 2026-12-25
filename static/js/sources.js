@@ -20,6 +20,13 @@
     if (section.id === 'logs') checkChosen();
   }
 
+  /* ---------- search: kept in this browser ---------- */
+  function setupSearchSettings() {
+    const box = $('#instantSearch');
+    box.checked = safeStorage((s) => s.getItem('instantSearch')) === 'on';
+    box.addEventListener('change', () => safeStorage((s) => s.setItem('instantSearch', box.checked ? 'on' : 'off')));
+  }
+
   /* ---------- chosen logs ---------- */
   function problemBox(problem) {
     return h('div', { class: 'log-problem' }, h('p', null, problem.reason),
@@ -154,6 +161,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
+    setupSearchSettings();
     $('#sysmonOn').addEventListener('change', (e) => change({ sysmon: e.target.checked }));
     $('#windowsOn').addEventListener('change', (e) => change({ windows: e.target.checked }));
     $('#colorRows').addEventListener('change', (e) => change({ color_rows: e.target.checked }));

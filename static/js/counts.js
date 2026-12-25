@@ -16,15 +16,18 @@ const matches = { count: 0, active: false, busy: false, failed: false, request: 
 function renderStatus() {
   const busy = state.searching || matches.busy;
   const box = $('#searchState');
-  box.className = `search-state ${busy ? 'is-busy' : (state.failed || matches.failed ? '' : 'is-done')}`;
-  box.textContent = busy ? 'Searching…' : (state.failed || matches.failed ? '' : 'Done');
+  const failed = state.failed || matches.failed;
+  box.className = `search-state ${busy ? 'is-busy' : (failed || state.stopped ? '' : 'is-done')}`;
+  box.textContent = busy ? 'Searching…' : (failed ? '' : (state.stopped ? 'Stopped' : 'Done'));
+  $('#stopSearch').hidden = !busy;
   const out = $('#matchCount');
   out.hidden = !matches.active || matches.failed || state.failed;
-  out.textContent = `Matching ${formatNumber(matches.count)}${matches.busy ? '+' : ''}`;
+  out.textContent = `Matching ${formatNumber(matches.count)}${matches.busy || state.stopped ? '+' : ''}`;
 }
 
 async function loadMatches() {
   const mine = ++matches.request;
+  state.stopped = false;
   const f = readFilters();
   Object.assign(matches, { count: 0, failed: false, active: Boolean(f.q || f.type || f.mode) });
   matches.busy = matches.active;

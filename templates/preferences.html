@@ -12,6 +12,12 @@
   </nav>
   <div class="settings-content">
     <div class="settings-section" id="general" data-section="general">
+  <section class="panel" id="searchSettings">
+    <div class="panel-heading"><div><h2>Search</h2></div></div>
+    <label class="switch-row"><span>Search at once on Filter and Exclude</span><input type="checkbox" role="switch" class="switch" id="instantSearch" aria-describedby="instantSearchHelp"></label>
+    <p class="muted switch-help" id="instantSearchHelp">Off: Filter and Exclude in the event details only add to the search box. Several can be chosen; the search runs when Search is selected.<br>On: the details close and the search runs immediately.</p>
+  </section>
+
   <section class="panel" id="updates">
     <div class="panel-heading"><div><h2>Updates</h2><p class="muted">Check for a newer version and install it from here.</p></div></div>
     <div id="updatesBody"><p class="muted">Loading…</p></div>

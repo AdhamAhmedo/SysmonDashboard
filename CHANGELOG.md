@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.7.1 - 2026-12-25
+
+A tidier Events page and calmer filtering.
+
+### Added
+- **Stop:** Any search can be stopped. What was found stays on the screen.
+- **Search Setting:** Choose in Settings whether **Filter** and **Exclude** search at once.
+- **Thin Scrollbars:** They grow under the pointer.
+
+### Changed
+- **Filter and Exclude:** The event details stay open, so several can be chosen before the search.
+- **Bottom Bar:** Events per page, search progress and **Stop** are there now.
+- **Buttons:** Time is a clock, **Refresh** is a green icon, **Reset** is beside it, and **Chart** shows an open or closed eye.
+- **More Space:** Smaller margins, and no extra text above the chart.
+
+### Fixed
+- **Import Rules:** It now looks and works like the other menu items.
+
 ## 2.7.0 - 2026-12-25
 
 A simpler Events page that fits one screen.

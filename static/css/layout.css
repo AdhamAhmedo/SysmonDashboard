@@ -18,12 +18,12 @@
 .menu-button { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 8px; background: #101d2e; color: #cfe0f4; cursor: pointer; font-size: 20px; line-height: 1; }
 .menu-button:hover, .menu-button[aria-expanded="true"] { background: #17294a; }
 .menu-popover { position: absolute; right: 0; top: calc(100% + 8px); z-index: 80; min-width: 230px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: #0f1b2c; box-shadow: 0 18px 50px rgba(0,0,0,.55); }
-.menu-popover a, .menu-popover button.menu-item { display: flex; width: 100%; align-items: center; gap: 10px; padding: 9px 12px; border: 0; border-radius: 7px; color: #d6e2f1; background: transparent; font: inherit; font-size: 14px; text-align: left; text-decoration: none; cursor: pointer; }
-.menu-popover a:hover, .menu-popover button.menu-item:hover { background: rgba(75,145,255,.12); }
+.menu-popover a, .menu-popover button.menu-item, .menu-popover label.menu-item { display: flex; width: 100%; align-items: center; gap: 10px; padding: 9px 12px; border: 0; border-radius: 7px; color: #d6e2f1; background: transparent; font: inherit; font-size: 14px; text-align: left; text-decoration: none; cursor: pointer; }
+.menu-popover a:hover, .menu-popover button.menu-item:hover, .menu-popover label.menu-item:hover, .menu-popover label.menu-item:focus-within { background: rgba(75,145,255,.12); }
 .menu-popover hr { margin: 6px 4px; border: 0; border-top: 1px solid var(--border-soft); }
 .menu-popover small { display: block; padding: 6px 12px 4px; color: var(--muted); font-size: 12px; }
 .main-area { min-height: calc(100vh - 48px); }
-.page-content { max-width: 1680px; margin: 0 auto; padding: 26px 32px 60px; }
+.page-content { max-width: 1680px; margin: 0 auto; padding: 18px 20px 44px; }
 @media (max-width: 960px) {
   .topnav { padding: 0 16px; gap: 10px; }
   .nav-toggle { display: inline-grid; }

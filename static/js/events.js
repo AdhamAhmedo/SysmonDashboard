@@ -2,7 +2,7 @@
 
 const state = {
   events: [], cursors: [null], page: 0, nextCursor: null, more: false, capped: false, scanned: 0,
-  logRecords: null, requestId: 0, stop: false, offsets: [0], failed: false,
+  logRecords: null, requestId: 0, stop: false, offsets: [0], failed: false, stopped: false, applied: null,
 };
 
 const TYPE_OPTIONS = [
@@ -120,6 +120,7 @@ function writeFilters(f) {
 
 function showTimeInputs() {
   const mode = $('#timeMode').value;
+  $('.time-pick').classList.toggle('is-any', !mode);
   $('#timeAround').hidden = mode !== 'around';
   $('#timeCustom').hidden = mode !== 'custom';
 }
@@ -254,16 +255,16 @@ function updateProgress(collected) {
   const bar = $('#progressBar');
   const usable = state.logRecords && !hasNarrowFilters();
   if (usable) { bar.max = 100; bar.value = Math.min(99, Math.round((state.scanned / state.logRecords) * 100)); } else bar.removeAttribute('value');
-  $('#progressText').textContent = `Searched ${formatNumber(state.scanned)} events` + (usable ? ` (about ${bar.value}%)` : '') + ` · ${formatNumber(collected)} found`;
+  $('#progressText').textContent = `Searched ${formatNumber(state.scanned)}` + (usable ? ` (about ${bar.value}%)` : '') + ` · ${formatNumber(collected)} found`;
 }
 
 /* ---------- loading ---------- */
 async function loadPage({ append = false } = {}) {
-  state.searching = true; state.failed = false;
+  state.searching = true; state.failed = false; state.stopped = false;
   renderStatus();     // the busy sign shows at once
   const mine = ++state.requestId;
   state.stop = false;
-  const f = readFilters();
+  const f = state.applied || readFilters();     // text typed but not yet searched stays out of paging
   const limit = Number(f.size);
   let cursor = append ? state.nextCursor : state.cursors[state.page];
   let collected = append ? [...state.events] : [];
@@ -304,6 +305,22 @@ async function loadPage({ append = false } = {}) {
   if (mine === state.requestId) { renderTable(); renderMeta(false); }
 }
 
+/* Stop: keep what has been found, ignore answers still on the way. */
+function stopSearch() {
+  state.stop = true;
+  matches.request += 1; matches.busy = false;
+  if (state.searching) {
+    state.requestId += 1;
+    if (!state.scanned) { state.events = []; state.nextCursor = null; state.more = false; state.capped = false; }
+    else state.capped = state.more;
+    $('#tableWrap').setAttribute('aria-busy', 'false');
+    $('#searchProgress').hidden = true;
+    renderTable();
+  }
+  state.stopped = true;
+  renderMeta(false);
+}
+
 function goOlder() {
   if (!state.more) return;
   state.cursors = state.cursors.slice(0, state.page + 1);
@@ -325,6 +342,8 @@ function startOver() {
     toast(`Showing events at ${formatTime(moment.toISOString())}.`, 'info');
   }
   syncUrl();
+  $('#pendingSearch').hidden = true;
+  state.applied = readFilters();
   state.cursors = [null]; state.page = 0;
   loadPage(); loadTimeline(); loadCounts(); loadMatches();
 }
@@ -349,6 +368,11 @@ function zoomTo(start, endExclusive) {
   startOver();
 }
 
+function chartMessage(text) {
+  const note = $('#timelineNote');
+  note.textContent = text; note.className = 'chart-message';
+}
+
 async function loadTimeline() {
   showZoom();
   try {
@@ -358,7 +382,7 @@ async function loadTimeline() {
     const timeline = $('#eventTimeline');
     if (!data.timeline.length || !data.sample_size) {
       timeline.replaceChildren();
-      $('#timelineNote').textContent = 'No events in this period.'; $('#timelineTag').textContent = ''; $('#timelineStart').textContent = ''; $('#timelineEnd').textContent = '';
+      chartMessage('No events in this period.'); $('#timelineStart').textContent = ''; $('#timelineEnd').textContent = '';
       return;
     }
     const max = Math.max(1, ...data.timeline.map((b) => b.count));
@@ -371,18 +395,23 @@ async function loadTimeline() {
       return bar;
     });
     timeline.replaceChildren(...bars);
+    $('#timelineNote').className = 'sr-only';
     $('#timelineNote').textContent = `Each bar is ${formatDuration(width)}. Click a bar to zoom in. ` +
       (data.truncated ? `Shows the newest ${formatNumber(data.sample_limit)} events of this period.` : `${formatNumber(data.sample_size)} events.`);
-    $('#timelineTag').textContent = `PEAK ${formatNumber(max)}`;
+    timeline.title = data.truncated ? `Shows the newest ${formatNumber(data.sample_limit)} events of this period.` : '';
     $('#timelineStart').textContent = formatTime(data.range_start || data.oldest);
     $('#timelineEnd').textContent = formatTime(data.range_end || data.newest);
-  } catch (error) { $('#timelineNote').textContent = 'The chart is unavailable right now.'; }
+  } catch (error) { chartMessage('The chart is unavailable right now.'); }
 }
 
 /* ---------- the chart can be hidden; the choice is remembered ---------- */
 function setupChartToggle() {
   const button = $('#chartToggle');
-  const show = (on) => { $('#timelinePanel').hidden = !on; button.setAttribute('aria-pressed', String(on)); };
+  const show = (on) => {
+    $('#timelinePanel').hidden = !on;
+    button.setAttribute('aria-pressed', String(on));
+    button.title = on ? 'Hide the chart' : 'Show the chart';
+  };
   show(safeStorage((s) => s.getItem('eventChart')) !== 'off');
   button.addEventListener('click', () => {
     const on = $('#timelinePanel').hidden;
@@ -400,7 +429,7 @@ async function openFromUrl(params) {
       const data = await api(`/api/alert/${alertId}/event`);
       if (data.event) {   // show the events around the alert, then the alert's own event
         $('#timeMode').value = 'around'; $('#atTime').value = toLocalInput(parseTime(data.event.time) || new Date()); $('#atTol').value = '300';
-        showTimeInputs(); syncUrl(); history.replaceState(null, '', `${location.pathname}${location.search}`);
+        showTimeInputs(); syncUrl(); state.applied = readFilters(); history.replaceState(null, '', `${location.pathname}${location.search}`);
         state.cursors = [null]; state.page = 0; loadPage(); loadTimeline(); loadMatches();
       }
       EventDetail.open({ items: [{ id: data.alert.event_id, alert_id: alertId }], index: 0, load: () => api(`/api/alert/${alertId}/event`) });
@@ -429,18 +458,22 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#zoomOut').addEventListener('click', () => { $('#timeMode').value = ''; showTimeInputs(); startOver(); });
   $('#olderPage').addEventListener('click', goOlder);
   $('#newerPage').addEventListener('click', goNewer);
-  $('#stopSearch').addEventListener('click', () => { state.stop = true; });
+  $('#searchInput').addEventListener('input', () => { $('#pendingSearch').hidden = true; });
+  $('#pendingRun').addEventListener('click', () => { EventDetail.close(); startOver(); });
+  $('#stopSearch').addEventListener('click', stopSearch);
   const columnsButton = $('#columnsButton'), columnsMenu = $('#columnsMenu');
   columnsButton.addEventListener('click', () => { columnsMenu.hidden = !columnsMenu.hidden; columnsButton.setAttribute('aria-expanded', String(!columnsMenu.hidden)); });
   document.addEventListener('click', (e) => { if (!columnsMenu.hidden && !columnsMenu.contains(e.target) && e.target !== columnsButton) { columnsMenu.hidden = true; columnsButton.setAttribute('aria-expanded', 'false'); } });
   syncUrl();
+  state.applied = readFilters();
   setupCounts();
   setupChartToggle();
   loadPage(); loadTimeline(); loadCounts(); loadMatches();
   openFromUrl(deepLink);
 });
 
-/* "Filter" and "Exclude" on a field in the event details: adds to the search box, like Wireshark. */
+/* "Filter" and "Exclude" on a field in the event details: adds to the search box, like Wireshark.
+   The search runs at once only when that setting is on. */
 function applyFieldFilter(name, value, exclude) {
   let text = String(value);
   let operator = '==';
@@ -448,9 +481,16 @@ function applyFieldFilter(name, value, exclude) {
   if (text.includes(quote) || text.length > 200) { text = text.split(quote)[0].slice(0, 200); operator = 'contains'; }
   const part = `${exclude ? 'not ' : ''}${name} ${operator} ${quote}${text}${quote}`;
   const now = $('#searchInput').value.trim();
+  if (now === part || now.endsWith(`&& ${part}`)) { showPending(); return; }
   const isFilter = /==|!=|&&|\|\||\bcontains\b/.test(now);
   const before = !now ? '' : (isFilter ? (/\bor\b|\|\|/.test(now) ? `(${now}) && ` : `${now} && `) : `${now.split(/\s+/).join(' && ')} && `);
   $('#searchInput').value = before + part;
-  EventDetail.close();
-  startOver();
+  if (safeStorage((s) => s.getItem('instantSearch')) === 'on') { EventDetail.close(); startOver(); return; }
+  showPending();
+}
+
+/* The waiting search, shown in the details panel so nothing has to be closed to see it. */
+function showPending() {
+  $('#pendingText').textContent = $('#searchInput').value;
+  $('#pendingSearch').hidden = false;
 }

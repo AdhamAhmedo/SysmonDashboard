@@ -20,6 +20,10 @@ sourceimage targetimage grantedaccess calltrace sourceuser targetuser rulename e
 targetusername subjectusername logontype ipaddress ipport servicename imagepath workstationname""".split())
 
 
+# every field a Sysmon event type has is known too, so all operators work with it
+FIELDS |= {field["name"].lower() for event in schema.builder_schema()["events"] for field in event["fields"]}
+
+
 def tokens(text):
     result = []
     for token in TOKENS.findall(text):

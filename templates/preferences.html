@@ -7,6 +7,7 @@
   <nav class="settings-nav" aria-label="Settings categories">
     <a href="#general">General</a>
     <a href="#logs">Logs</a>
+    <a href="#filters">Filters</a>
     <a href="#help">Help</a>
     <a href="#about">About</a>
   </nav>
@@ -37,6 +38,39 @@
       </div>
     </details>
   </section>
+    </div>
+
+    <div class="settings-section" id="filters" data-section="filters" hidden>
+      <section class="panel filter-reference">
+        <div class="panel-heading"><div><h2>Filter reference</h2></div></div>
+        <p>Plain words find events that contain all of them. A filter names a field. Letter case is ignored.</p>
+        <h3>Operators</h3>
+        <dl>
+          <dt><code>==</code> <code>=</code></dt><dd>is</dd>
+          <dt><code>!=</code></dt><dd>has the field, with another value</dd>
+          <dt><code>contains</code> <code>:</code></dt><dd>contains the text</dd>
+          <dt><code>startswith</code> <code>endswith</code></dt><dd>starts or ends with the text</dd>
+          <dt><code>&gt;</code> <code>&lt;</code> <code>&gt;=</code> <code>&lt;=</code></dt><dd>compares numbers</dd>
+          <dt><code>&amp;&amp;</code> <code>and</code></dt><dd>both (a space between two filters does the same)</dd>
+          <dt><code>||</code> <code>or</code></dt><dd>either one</dd>
+          <dt><code>not</code> <code>!</code></dt><dd>leaves out what follows</dd>
+          <dt><code>( )</code></dt><dd>groups</dd>
+        </dl>
+        <h3>Examples</h3>
+        <ul class="filter-examples">
+          {% for example in ['DestinationPort == 443', 'Image endswith powershell.exe && CommandLine contains "-enc"', 'id == 3 && not DestinationIp startswith "10."', '(port == 3389 || port == 445) && process != "svchost.exe"', 'ParentImage contains winword && id == 1', 'log == Security && id == 4625', 'ProcessId >= 1000'] %}
+          <li><code>{{ example }}</code></li>
+          {% endfor %}
+        </ul>
+        <h3>Short names</h3>
+        <p><code>id</code> <code>type</code> <code>process</code> <code>user</code> <code>computer</code> <code>log</code> <code>src</code> <code>dst</code> <code>proto</code> <code>details</code> <code>record_id</code> <code>ip</code> (any address) <code>port</code> (any port)</p>
+        <h3>Windows log fields</h3>
+        <p>TargetUserName, SubjectUserName, LogonType, IpAddress, IpPort, WorkstationName, ServiceName, ImagePath</p>
+        <h3>Sysmon fields by event type</h3>
+        <dl class="field-list">
+          {% for t in filter_types %}<dt>{{ t.ids }} · {{ t.label }}</dt><dd>{{ t.fields }}</dd>{% endfor %}
+        </dl>
+      </section>
     </div>
 
     <div class="settings-section" id="logs" data-section="logs" hidden>

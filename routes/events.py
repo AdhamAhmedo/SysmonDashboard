@@ -4,8 +4,8 @@ import re
 
 from flask import Blueprint, jsonify, render_template, request
 
-from routes.common import api, event_filters
-from services import combined_events, event_counts, event_service, log_sources
+from routes.common import api, event_filters, json_body
+from services import combined_events, event_counts, event_service, log_sources, saved_searches
 from utils.validators import InputError, parse_int
 
 
@@ -99,3 +99,15 @@ def event_related(record_id):
     result = event_service.get_related(record_id, scope, window)
     result.pop("full_events", None)
     return jsonify({"success": True, **result})
+
+
+@events_bp.route("/api/searches", methods=["GET"])
+@api
+def get_searches():
+    return jsonify({"success": True, "searches": saved_searches.load()})
+
+
+@events_bp.route("/api/searches", methods=["PUT"])
+@api
+def put_searches():
+    return jsonify({"success": True, "searches": saved_searches.save(json_body().get("searches"))})

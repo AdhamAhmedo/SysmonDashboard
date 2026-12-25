@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.9.0 - 2026-12-26
+
+Keep your searches.
+
+### Added
+- **Saved Searches:** Save a search under a name, group it, and run it with one click.
+- **Filter Reference:** **Settings, Filters** lists fields, operators and examples.
+
+### Changed
+- **Filters:** Every Sysmon field now works with every operator.
+
 ## 2.8.2 - 2026-12-26
 
 Smaller and tidier pages.

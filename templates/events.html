@@ -51,6 +51,18 @@
   <form class="filter-toolbar" id="filterForm" data-windows="{{ '1' if sources.windows else '' }}" data-sysmon="{{ '1' if sources.sysmon else '' }}" data-color-rows="{{ '1' if sources.color_rows else '' }}" data-sysmon-color="{{ sources.sysmon_color }}" data-windows-color="{{ sources.windows_color }}" role="search" aria-label="Filter events">
     <div class="search-box"><button class="search-go" type="submit" title="Search" aria-label="Search">⌕</button>
       <input aria-label="Search events" id="searchInput" type="search" placeholder="Search, or filter: DestinationPort == 443" maxlength="500" autocomplete="off" title="Words: all must appear. Filters: id == 1 &amp;&amp; Image contains powershell. Use ==, !=, contains, &gt;, &lt;, and, or, not, brackets. A pasted date and time jumps to that moment."></div>
+    <div class="menu-wrap saved-wrap">
+      <button class="button button-secondary button-small icon-button" type="button" id="savedButton" title="Saved searches" aria-label="Saved searches" aria-haspopup="true" aria-expanded="false" aria-controls="savedMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+      <div class="menu-popover saved-menu" id="savedMenu" hidden>
+        <div class="saved-new">
+          <input class="text-control" id="savedName" maxlength="40" placeholder="Name" aria-label="Name for this search">
+          <input class="text-control" id="savedGroup" maxlength="40" placeholder="Group (optional)" aria-label="Group" list="savedGroups">
+          <datalist id="savedGroups"></datalist>
+          <button class="button button-primary button-small" type="button" id="savedSave">Save current search</button>
+        </div>
+        <div class="saved-list" id="savedList"></div>
+      </div>
+    </div>
     
     <div class="range-row" id="timeAround" hidden>
       <label class="range-field"><span>At</span><input class="text-control" id="atTime" type="datetime-local" step="1"></label>
@@ -88,4 +100,4 @@
 </section>
 {% include "partials/event_drawer.html" %}
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/event_detail.js') }}"></script><script src="{{ url_for('static', filename='js/events.js') }}"></script><script src="{{ url_for('static', filename='js/counts.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/event_detail.js') }}"></script><script src="{{ url_for('static', filename='js/events.js') }}"></script><script src="{{ url_for('static', filename='js/saved.js') }}"></script><script src="{{ url_for('static', filename='js/counts.js') }}"></script>{% endblock %}

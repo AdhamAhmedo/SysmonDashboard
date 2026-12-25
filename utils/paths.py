@@ -34,6 +34,7 @@ RULE_LIBRARY_FILE = DATA_DIR / "rule_library.json"
 EVIDENCE_DIR = DATA_DIR / "evidence"
 EXPORT_DIR = APP_HOME / "exports"
 LOG_SOURCES_FILE = DATA_DIR / "log_sources.json"
+SAVED_SEARCHES_FILE = DATA_DIR / "saved_searches.json"
 
 
 def ensure_project_directories():

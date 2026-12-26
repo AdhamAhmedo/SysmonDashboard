@@ -646,3 +646,17 @@ button.count-row:hover { background: rgba(75,145,255,.12); }
 .filter-reference ul { margin: 0; padding-left: 16px; }
 .filter-reference code { overflow-wrap: anywhere; }
 @media (max-width: 600px) { .filter-reference dl { grid-template-columns: 1fr; } .filter-reference dd { margin-bottom: 4px; } }
+
+/* 2.10.0: versions */
+.version-list { max-height: 340px; overflow: auto; margin-bottom: 8px; border: 1px solid var(--border-soft); border-radius: 8px; }
+.version-row { display: flex; align-items: flex-start; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border-soft); }
+.version-row > input { margin: 2px 0 0; }
+.version-gap { flex: 0 0 13px; }
+.version-row details { flex: 1; min-width: 0; }
+.version-row summary { cursor: pointer; }
+.version-row summary > * { margin-right: 10px; }
+.version-row.is-removed summary { opacity: .65; }
+.version-mark { display: inline-block; padding: 0 7px; border: 1px solid var(--border); border-radius: 10px; font-size: 11px; }
+.version-row .update-notes { max-height: 180px; overflow: auto; white-space: pre-wrap; }
+.version-row .notice { margin: 4px 0; padding: 4px 10px; }
+.version-row .button { margin-top: 4px; }

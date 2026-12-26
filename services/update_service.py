@@ -27,7 +27,7 @@ from utils import paths, update_apply
 from utils.log import log_problem
 
 REPO = "AdhamAhmedo/SysmonDashboard"
-API_URL = f"https://api.github.com/repos/{REPO}/releases?per_page=15"
+API_URL = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
 DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"
 REDIRECT_HOSTS = ("github.com", "githubusercontent.com")   # exact host or a sub-domain of it
 REQUIRE_HTTPS = True                                       # tests turn this off to use a local fake server
@@ -37,13 +37,14 @@ CHECK_INTERVAL = timedelta(hours=24)
 MANUAL_COOLDOWN = 10          # seconds between two manual checks
 REQUEST_TIMEOUT = 15
 DOWNLOAD_DEADLINE = 180       # seconds for the whole download
-MAX_API_BYTES = 1024 * 1024
+MAX_API_BYTES = 3 * 1024 * 1024
 MAX_ZIP_BYTES = 30 * 1024 * 1024
 MAX_SUM_BYTES = 4096
 MAX_UNPACKED_BYTES = 120 * 1024 * 1024
 MAX_FILES = 3000
 MAX_NOTES = 4000
 HEALTH_TIMEOUT = 40
+MIN_VERSION = (2, 4, 0)       # older versions cannot update themselves, so there would be no way back
 PIP_TIMEOUT = 600
 
 ROOT_NAME = "SysmonDashboard"
@@ -177,35 +178,117 @@ def _asset_names(version):
     return name, name + ".sha256"
 
 
+def _release_entry(release):
+    """What is needed to install one GitHub release, or None when it cannot be used."""
+    if not isinstance(release, dict) or release.get("draft"):
+        return None
+    if release.get("prerelease") and not include_prereleases():
+        return None
+    match = _TAG_RE.match(str(release.get("tag_name", "")))
+    if not match:
+        return None
+    version = ".".join(str(int(part)) for part in match.groups()[:3])
+    zip_name, sum_name = _asset_names(version)
+    urls = {}
+    for asset in release.get("assets") or []:
+        if isinstance(asset, dict) and asset.get("name") in (zip_name, sum_name):
+            url = str(asset.get("browser_download_url", ""))
+            if url.startswith(DOWNLOAD_PREFIX):
+                urls[asset["name"]] = url
+    if len(urls) != 2:
+        return None
+    return {"version": version, "tag": release["tag_name"], "notes": str(release.get("body") or "").strip()[:MAX_NOTES],
+            "published_at": str(release.get("published_at") or "")[:10],
+            "zip_url": urls[zip_name], "sum_url": urls[sum_name], "zip_name": zip_name, "sum_name": sum_name}
+
+
 def _pick_release(releases, current):
     """The newest valid release that is newer than ``current``, or None."""
-    best = None
-    for release in releases if isinstance(releases, list) else []:
-        if not isinstance(release, dict) or release.get("draft"):
-            continue
-        if release.get("prerelease") and not include_prereleases():
-            continue
-        match = _TAG_RE.match(str(release.get("tag_name", "")))
-        if not match:
-            continue
-        numbers = tuple(int(part) for part in match.groups()[:3])
-        if numbers <= current or (best and numbers <= best[0]):
-            continue
-        version = ".".join(str(part) for part in numbers)
-        zip_name, sum_name = _asset_names(version)
-        urls = {}
-        for asset in release.get("assets") or []:
-            if isinstance(asset, dict) and asset.get("name") in (zip_name, sum_name):
-                url = str(asset.get("browser_download_url", ""))
-                if url.startswith(DOWNLOAD_PREFIX):
-                    urls[asset["name"]] = url
-        if len(urls) != 2:
-            continue
-        notes = str(release.get("body") or "").strip()[:MAX_NOTES]
-        best = (numbers, {"version": version, "tag": release["tag_name"], "notes": notes,
-                          "published_at": str(release.get("published_at") or "")[:10],
-                          "zip_url": urls[zip_name], "sum_url": urls[sum_name], "zip_name": zip_name, "sum_name": sum_name})
-    return best[1] if best else None
+    entries = [e for e in map(_release_entry, releases if isinstance(releases, list) else []) if e]
+    newer = [e for e in entries if parse_version(e["version"]) > current]
+    return max(newer, key=lambda e: parse_version(e["version"]), default=None)
+
+
+# ---------------------------------------------------------------- all versions
+
+def _seen():
+    data = update_apply.read_json(_upd() / "seen.json", {})
+    return data if isinstance(data, dict) and isinstance(data.get("versions"), dict) else {"versions": {}}
+
+
+def _remember(releases):
+    """Keep every release ever seen, and which of them GitHub has now."""
+    if not isinstance(releases, list):
+        return
+    entries = [e for e in map(_release_entry, releases) if e and parse_version(e["version"]) >= MIN_VERSION]
+    data = _seen()
+    data["versions"].update({e["version"]: e for e in entries})
+    data["online"] = [e["version"] for e in entries]
+    data["listed_at"] = update_apply.now_iso()
+    update_apply.write_json(_upd() / "seen.json", data)
+
+
+def _stored():
+    """{version: size in bytes} of the copies kept on this computer."""
+    found = {}
+    folder = update_apply.versions_dir(_data_dir())
+    for path in folder.iterdir() if folder.is_dir() else []:
+        if parse_version(path.name) and (path / "meta.json").is_file():
+            found[path.name] = sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+    return found
+
+
+def _downgrade_warnings(version, current):
+    if version >= current:
+        return []
+    warnings = []
+    if version < (2, 5, 0):
+        warnings.append("This version may not read alert rules for Windows logs.")
+    if version < (2, 9, 0):
+        warnings.append("Saved searches are not shown in this version. They are kept.")
+    if version < (2, 10, 0):
+        warnings.append("This version has no version list. The update button returns to the newest version.")
+    return warnings
+
+
+def version_list():
+    update_apply.archive_previous(_data_dir())
+    seen, stored = _seen(), _stored()
+    online = set(seen.get("online") or [])
+    current = parse_version(current_version())
+    numbers = set(seen["versions"]) | set(stored) | {current_version()}
+    rows = []
+    for version in sorted((v for v in numbers if (parse_version(v) or (0,)) >= MIN_VERSION), key=parse_version, reverse=True):
+        entry = seen["versions"].get(version) or {}
+        removed = bool(entry) and version not in online
+        rows.append({"version": version, "notes": entry.get("notes", ""), "published_at": entry.get("published_at", ""),
+                     "installed": version == current_version(), "stored": version in stored, "size": stored.get(version),
+                     "removed": removed,
+                     "installable": version != current_version() and not removed and (version in online or version in stored),
+                     "warnings": _downgrade_warnings(parse_version(version), current)})
+    return {"success": True, "versions": rows, "listed_at": seen.get("listed_at")}
+
+
+def delete_versions(versions):
+    """Remove stored copies. Returns (ok, message)."""
+    if _pending():
+        return False, "An update is waiting for a restart."
+    if not _install_lock.acquire(blocking=False):
+        return False, "An update is already running."
+    try:
+        previous = update_apply.previous_info(_data_dir())
+        stored = _stored()
+        for version in versions:
+            if version in stored:
+                update_apply.remove(update_apply.versions_dir(_data_dir()) / version)
+                if previous and previous["version"] == version:
+                    update_apply.remove(update_apply.previous_dir(_data_dir()))
+        return True, "Deleted."
+    except OSError as error:
+        log_problem("Stored version could not be deleted", error)
+        return False, "A stored version could not be deleted."
+    finally:
+        _install_lock.release()
 
 
 def _do_check():
@@ -223,6 +306,7 @@ def _do_check():
     except ValueError as error:
         log_problem("Update check returned unreadable data", error)
         return "error", "The update check failed.", None
+    _remember(releases)
     current = parse_version(current_version())
     available = _pick_release(releases, current) if current else None
     if available:
@@ -508,15 +592,24 @@ def install(release):
         update_apply.remove(folder)
     download.mkdir(parents=True, exist_ok=True)
     _check_writable()
-    _set_phase("downloading", "Downloading…")
-    zip_path = download / release["zip_name"]
-    sums = _download(release["sum_url"], download / release["sum_name"], MAX_SUM_BYTES)
-    data = _download(release["zip_url"], zip_path, MAX_ZIP_BYTES)
-    _set_phase("verifying", "Checking the download…")
-    if not hmac.compare_digest(hashlib.sha256(data).hexdigest(), _expected_hash(sums, release["zip_name"])):
-        raise UpdateError("The download does not match its checksum. The update was stopped.")
-    _set_phase("unpacking", "Unpacking…")
-    extract_release(zip_path, staging)
+    if release.get("stored"):
+        _set_phase("verifying", "Checking the stored copy…")
+        copy = update_apply.versions_dir(_data_dir()) / release["version"]
+        try:
+            update_apply.verify_previous(_data_dir(), copy)
+        except update_apply.PreviousVersionError:
+            raise UpdateError("The stored copy is damaged. Delete it and install from GitHub.")
+        update_apply.copy_item(copy / "files", staging)
+    else:
+        _set_phase("downloading", "Downloading…")
+        zip_path = download / release["zip_name"]
+        sums = _download(release["sum_url"], download / release["sum_name"], MAX_SUM_BYTES)
+        data = _download(release["zip_url"], zip_path, MAX_ZIP_BYTES)
+        _set_phase("verifying", "Checking the download…")
+        if not hmac.compare_digest(hashlib.sha256(data).hexdigest(), _expected_hash(sums, release["zip_name"])):
+            raise UpdateError("The download does not match its checksum. The update was stopped.")
+        _set_phase("unpacking", "Unpacking…")
+        extract_release(zip_path, staging)
     if update_apply.read_version(staging) != release["version"]:
         raise UpdateError("The update file has a different version than the release. The update was stopped.")
     for name in REQUIRED_FILES:
@@ -576,6 +669,11 @@ def start_install(version, wait=False):
     settings = read_settings()
     available = settings.get("available") if isinstance(settings.get("available"), dict) else None
     if not available or available.get("version") != str(version):
+        available = None
+        row = next((r for r in version_list()["versions"] if r["version"] == str(version) and r["installable"]), None)
+        if row:
+            available = {"version": row["version"], "stored": True} if row["stored"] else _seen()["versions"][row["version"]]
+    if not available:
         return False, "That version is not available. Check for updates again."
     if _pending():
         return False, "An update is already waiting for a restart."

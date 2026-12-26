@@ -24,6 +24,11 @@
     <div id="updatesBody"><p class="muted">Loading…</p></div>
   </section>
 
+  <section class="panel" id="versions">
+    <div class="panel-heading"><div><h2>Versions</h2><p class="muted">Install an older or newer version, or delete stored copies.</p></div></div>
+    <div id="versionsBody"><p class="muted">Loading…</p></div>
+  </section>
+
   <section class="panel" id="go-back">
     <details class="go-back-details" id="goBackDetails">
       <summary>Something wrong after an update?</summary>
@@ -133,4 +138,4 @@
   </div>
 </dialog>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/sources.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/sources.js') }}"></script><script src="{{ url_for('static', filename='js/versions.js') }}"></script>{% endblock %}

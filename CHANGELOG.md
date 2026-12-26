@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.10.0 - 2026-12-26
+
+Choose your version.
+
+### Added
+- **Version List:** **Settings** lists every release with its notes. Install an older or newer one.
+- **Stored Copies:** Versions saved on this computer are shown, can be installed without a download, and can be deleted.
+
+### Changed
+- **Deleted Releases:** A release removed from GitHub stays in the list as **No longer available**.
+- **Update History:** It says **Changed**, as a version can now be older or newer.
+
 ## 2.9.0 - 2026-12-26
 
 Keep your searches.

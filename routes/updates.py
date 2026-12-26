@@ -48,6 +48,24 @@ def rollback():
     return jsonify(update_service.public_state())
 
 
+@updates_bp.route("/api/update/versions", methods=["POST"])
+@api
+def versions():
+    return jsonify(update_service.version_list())
+
+
+@updates_bp.route("/api/update/delete-versions", methods=["POST"])
+@api
+def delete_versions():
+    chosen = json_body().get("versions")
+    if not isinstance(chosen, list) or not all(isinstance(v, str) for v in chosen):
+        raise InputError("Send a list of versions.")
+    ok, message = update_service.delete_versions(chosen)
+    if not ok:
+        return api_error(message, 409)
+    return jsonify(update_service.version_list())
+
+
 @updates_bp.route("/api/update/restart", methods=["POST"])
 @api
 def restart():

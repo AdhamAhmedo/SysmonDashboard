@@ -14,7 +14,7 @@
   const call = (name, body) => api(`/api/update/${name}`, { method: 'POST', body: body || {} });
 
   const HISTORY_TEXT = {
-    updated: (e) => `Updated ${e.from} to ${e.to}`,
+    updated: (e) => `Changed ${e.from} to ${e.to}`,
     rolled_back: (e) => `Went back from ${e.from} to ${e.to}`,
     restored: (e) => `Restored version ${e.to}`,
     failed: (e) => `Update to ${e.to} failed. Version ${e.from} kept`,
@@ -175,6 +175,7 @@
     waitForServer(target, started);
   }
 
+  document.addEventListener('update-started', () => { openPanel(true); refresh(); });
   badge.addEventListener('click', () => openPanel(panel.hidden));
   document.addEventListener('click', (event) => { if (!panel.hidden && !panel.contains(event.target) && !badge.contains(event.target) && !event.target.closest('dialog, #updateOpen')) openPanel(false); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !panel.hidden && !document.querySelector('dialog[open]')) { openPanel(false); badge.focus(); } });

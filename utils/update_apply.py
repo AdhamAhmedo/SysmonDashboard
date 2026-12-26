@@ -167,15 +167,39 @@ def previous_info(data_dir):
     return {"version": meta["version"], "saved_at": meta.get("saved_at")}
 
 
-def verify_previous(data_dir):
+def verify_previous(data_dir, folder=None):
     """Check every saved file against its hash. Returns the meta data or raises PreviousVersionError."""
-    folder = previous_dir(data_dir)
+    folder = Path(folder or previous_dir(data_dir))
     meta = read_json(folder / "meta.json")
     if not isinstance(meta, dict) or not isinstance(meta.get("manifest"), dict) or not meta.get("version"):
         raise PreviousVersionError("missing")
     if tree_manifest(folder / "files") != meta["manifest"]:
         raise PreviousVersionError("changed")
     return meta
+
+
+# ---------------------------------------------------------------- stored versions
+
+def versions_dir(data_dir):
+    return Path(data_dir) / "versions"
+
+
+def archive_previous(data_dir):
+    """Keep a copy of the previous version under its number, so that a later swap does not lose it."""
+    info = previous_info(data_dir)
+    if not info or not re.fullmatch(r"\d+\.\d+\.\d+", str(info["version"])):
+        return
+    target = versions_dir(data_dir) / info["version"]
+    if (target / "meta.json").is_file():
+        return
+    temporary = target.with_name(target.name + ".tmp")
+    try:
+        remove(temporary)
+        remove(target)
+        copy_item(previous_dir(data_dir), temporary)
+        rename(temporary, target)
+    except OSError:
+        pass      # the copy is a convenience; the update itself must not fail because of it
 
 
 # ---------------------------------------------------------------- the swap
@@ -248,6 +272,7 @@ def finish_commit(base, data_dir):
         rename(new_previous, previous_dir(data_dir))
     elif journal.get("kind") == "restore":
         remove(previous_dir(data_dir))
+    archive_previous(data_dir)
     action = {"update": "updated", "rollback": "rolled_back", "restore": "restored"}.get(journal.get("kind"), "updated")
     add_history(data_dir, {"id": journal.get("id"), "action": action, "from": journal.get("from"), "to": journal.get("to")})
     remove(upd / "staging")

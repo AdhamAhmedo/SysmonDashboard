@@ -4,7 +4,7 @@
 const totals = { data: null, key: '', request: 0 };
 
 function renderCount() {
-  const shown = state.events.length;
+  const shown = scrollMode() ? Scroller.total() : state.events.length;
   const data = totals.data;
   const total = data && data.sources.length ? ` · Total ${formatNumber(data.total)}${data.done ? '' : '+'}` : '';
   $('#resultCount').textContent = `Shown ${formatNumber(shown)}${total}`;
@@ -29,10 +29,28 @@ async function loadMatches() {
   const mine = ++matches.request;
   state.stopped = false;
   const f = readFilters();
-  Object.assign(matches, { count: 0, failed: false, active: Boolean(f.q || f.type || f.mode) });
+  Object.assign(matches, { count: 0, failed: false, active: Boolean(f.q) || hasNarrowFilters(f) });
   matches.busy = matches.active;
   renderStatus();
   if (!matches.active) return;
+  if (!f.q) {       // only a type or a time: the index knows how many, without reading
+    try {
+      for (;;) {
+        const data = await findPlace(pinned(f), 0);
+        if (mine !== matches.request) return;
+        matches.count = data.total;
+        if (data.done) break;
+        renderStatus();
+        await new Promise((resolve) => { setTimeout(resolve, 300); });
+      }
+    } catch (error) {
+      if (mine !== matches.request) return;
+      matches.failed = true;
+    }
+    matches.busy = false;
+    renderStatus();
+    return;
+  }
   const params = sourceParams(typeParams(timeParams(new URLSearchParams(), f), f), f);
   if (f.q) params.set('q', f.q);
   try {
@@ -62,8 +80,7 @@ function countParts() {
 
 function showSource(view, type, log, search) {
   if (search !== undefined) $('#searchInput').value = search;
-  const radio = $(`input[name="sourceView"][value="${view}"]`);
-  if (radio) radio.checked = true;
+  setView(view);
   typePicker.set(type ? [type] : []);
   if (logPicker) logPicker.set(log ? [log] : []);
   showSourceInputs();

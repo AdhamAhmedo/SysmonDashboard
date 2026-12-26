@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.11.0">
-  <img alt="Version 2.11.0" src="https://img.shields.io/badge/version-2.11.0-2f75e8"></a>
+  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.12.0">
+  <img alt="Version 2.12.0" src="https://img.shields.io/badge/version-2.12.0-2f75e8"></a>
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
   <a href="https://github.com/AdhamAhmedo/SysmonDashboard/blob/main/LICENSE">
@@ -147,7 +147,6 @@ The dashboard downloads the release from GitHub (HTTPS only), checks its SHA256 
 * **Go back:** if something is wrong after an update, open **Settings** and the section **Something wrong after an update?**. **Go back to X** restores the previous version after a confirmation, and restarts. Going back does not undo requirements that were installed.
 * **Your data is not touched:** `data/`, `config/SysmonDashboard.xml`, `config/backups/`, `config/applied/` and `exports/`. A copy of the previous program files is kept in `data/previous_version/`.
 * **`start.bat` and `Create Desktop Shortcut.bat` are never replaced** by an update. If a release changes one of them, the update panel says so. Copy the new file from the release page by hand.
-* Version 2.3.2 and older cannot update themselves. Install 2.4.0 once by hand; later versions can be installed from the dashboard.
 
 **By hand.** Download the new version and unzip it into a new folder. To keep your alerts and your draft, copy these from the old folder into the new one: the `data` folder, and from `config` the file `SysmonDashboard.xml` and the `backups` and `applied` folders. Start the new `start.bat`.
 
@@ -185,7 +184,10 @@ Newest events first, one page at a time, so even a huge log stays fast.
 * The bookmark button saves the search under a name, in groups if wanted. **Settings, Filters** lists the fields, operators and examples.
 * The bottom bar shows the events **shown**, the **total**, and how many are **matching** the search, type and time. **Chart** hides the activity chart. **Stop** ends a running search. **Filter** and **Exclude** in the event details wait for **Search** (changeable in Settings).
 * **Type** filters by one event ID or a group. **Time** offers recent periods, **Around a moment** (one exact time plus a tolerance), or a custom From/To, exact to the second.
-* **Timeline:** click a bar to zoom in, down to single seconds.
+* **Chart:** opens on the last 24 hours. The slider and arrows under it move through the whole log. Click a bar, or drag across several, to zoom in.
+* **Scrolling:** **Settings** offers pages or continuous scrolling.
+* **Go to a row:** type `#5000` in the search box.
+* **Row colors:** choose the colors and their intensity in **Settings**.
 * **Columns** shows and hides columns. **+** beside a field in the event details adds it as a column. Select a column title to move or hide it, drag a title to reorder, drag an edge to resize, or choose **Fit to screen**.
 * **Click a row** for the details panel:
   * **Details:** a one-line description and every field, grouped. Words you searched for are highlighted. The **⋯ menu** has *Which Sysmon rule recorded this?*, *Copy fields* and *Copy raw XML*.
@@ -234,7 +236,7 @@ Off by default. Open **gear → Settings → Logs** and turn on **Windows logs**
 * Each log is test-read before it is added. A log that cannot be read is not added, and the reason is shown.
 * **Export** has the same choice of sources. **Overview** shows every source that is turned on.
 * You can choose several Windows logs and several Sysmon event types at once.
-* On the **Events** page, choose **Sysmon**, **Windows** or **Both**, and filter by log.
+* On the **Events** page, select the colored squares at the bottom to show or hide Sysmon or Windows, and filter by log.
 * The search box also takes field filters, like Wireshark: `DestinationPort == 443`, `ip == 10.0.0.5 and process contains chrome`, `not user contains SYSTEM`. In the event details, **=** and **≠** beside a field add it to the filter.
 * The count on **Events** shows shown / total. Point to it for the Sysmon and Windows totals. Select it for totals by event type.
 * Sysmon rows and Windows rows have their own color, chosen in **Settings → Logs → Row colors**. The **Source** column can be hidden from **Columns**.
@@ -324,7 +326,7 @@ The Sysmon element and field knowledge is in `services/sysmon_schema.py`. If a n
 * **Windows behaviour was developed against a simulated event log.** Real systems can differ. If something behaves differently on your computer, please open an issue and include the message shown.
 * The Rule Builder's field and condition lists follow Sysmon's public documentation (Sysmon 15.x era) and may lag behind newer versions. Sysmon always has the last word. **Show what this Sysmon supports** compares the two.
 * Searching a multi-million-event log for rare text reads every event, so it can take minutes (there is a progress bar and a Stop button).
-* The timeline shows the newest 5,000 events of the chosen period.
+* The first chart of a very large log is counted in steps; a **+** marks a number that is still growing.
 * The dashboard cannot stop Windows from overwriting the oldest events in the Sysmon log. It keeps copies of alerted events instead.
 * The alert monitor runs only while the dashboard is running. It is not a Windows service.
 * Windows localises some tool output. Detection uses numeric codes where possible, but non-English systems are less tested.

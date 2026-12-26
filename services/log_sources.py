@@ -42,13 +42,16 @@ def _valid(name):
 
 def load():
     settings = {"sysmon": True, "windows": False, "logs": list(DEFAULT_LOGS),
-                "color_rows": True, "sysmon_color": "blue", "windows_color": "purple"}
+                "color_rows": True, "color_marker": False, "color_strength": 30, "sysmon_color": "blue", "windows_color": "purple"}
     try:
         saved = json.loads(paths.LOG_SOURCES_FILE.read_text(encoding="utf-8"))
         settings["sysmon"] = bool(saved["sysmon"])
         settings["windows"] = bool(saved["windows"])
         settings["logs"] = [name for name in saved["logs"] if _valid(name)][:MAX_LOGS]
         settings["color_rows"] = bool(saved.get("color_rows", True))     # not in files saved by 2.4.5 and older
+        settings["color_marker"] = bool(saved.get("color_marker", False))
+        if type(saved.get("color_strength")) is int:
+            settings["color_strength"] = min(100, max(0, saved["color_strength"]))
         for key in ("sysmon_color", "windows_color"):
             if saved.get(key) in COLORS:
                 settings[key] = saved[key]
@@ -123,9 +126,14 @@ def update(changes):
             if changes[key] not in COLORS:
                 raise InputError("Choose one of the listed colors.")
             settings[key] = changes[key]
+    if "color_strength" in changes:
+        value = changes["color_strength"]
+        if type(value) is not int or not 0 <= value <= 100:
+            raise InputError("Choose a color strength from the slider.")
+        settings["color_strength"] = value
     if settings["sysmon_color"] == settings["windows_color"]:
         raise InputError("Choose two different colors.")
-    for key in ("sysmon", "windows", "color_rows"):
+    for key in ("sysmon", "windows", "color_rows", "color_marker"):
         if key in changes:
             if not isinstance(changes[key], bool):
                 raise InputError(f"{key} must be true or false.")

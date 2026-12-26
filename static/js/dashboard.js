@@ -78,29 +78,62 @@ function renderStats(data) {
     : (monitor.running ? `Checks new events for alerts${monitor.last_run ? ` · ${relativeTime(monitor.last_run)}` : ''}` : 'New events are not checked for alerts');
 }
 
+/* Sources hidden with the squares above the chart; remembered in this browser. */
+function hiddenSources() {
+  return new Set((safeStorage((s) => s.getItem('overviewHidden')) || '').split(',').filter(Boolean));
+}
+
 function renderDay(day) {
   const data = sourceData();
   const color = (name) => (name === 'Sysmon' ? data.sysmonColor : data.windowsColor);
-  const bars = day.hours.map((hour) => {
+  const names = [...new Set(Object.keys(day.by_source).map(sourceName))].sort();
+  const hidden = hiddenSources();
+  if (names.every((name) => hidden.has(name))) names.forEach((name) => hidden.delete(name));
+  const bars = day.bars.map((hour) => {
     const sums = {};
-    Object.entries(hour.counts).forEach(([key, count]) => { sums[sourceName(key)] = (sums[sourceName(key)] || 0) + count; });
+    Object.entries(hour.counts).forEach(([key, count]) => {
+      const name = sourceName(key);
+      if (!hidden.has(name)) sums[name] = (sums[name] || 0) + count;
+    });
     return { start: parseTime(hour.start), sums, total: Object.values(sums).reduce((a, b) => a + b, 0) };
   });
-  const max = Math.max(1, ...bars.map((bar) => bar.total));
+  const max = Math.max(0, ...bars.map((bar) => bar.total));
+  const total = bars.reduce((sum, bar) => sum + bar.total, 0);
   const clock = (date) => date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const chart = clear($('#dayChart'));
-  chart.append(...bars.map((bar) => h('div', { class: 'day-bar', title: `${clock(bar.start)}: ${formatNumber(bar.total)} events` },
-    ['Windows', 'Sysmon'].filter((name) => bar.sums[name]).map((name) => {
-      const part = h('div', { class: `day-part c-${color(name)}` });
-      part.style.height = `${Math.max(3, (bar.sums[name] / max) * 100)}%`;
-      return part;
-    }))));
-  if (!day.total) chart.append(h('p', { class: 'day-empty' }, day.done ? 'No events in the last 24 hours' : 'Counting…'));
-  chart.setAttribute('aria-label', `Events per hour in the last 24 hours. ${formatNumber(day.total)} events, at most ${formatNumber(day.total ? max : 0)} in one hour.`);
-  const names = [...new Set(Object.keys(day.by_source).map(sourceName))];
-  clear($('#dayLegend')).append(...names.map((name) => h('span', { class: `legend-item c-${color(name)}` }, h('i', { 'aria-hidden': 'true' }), name)));
-  $('#dayStart').textContent = clock(bars[0].start);
-  $('#dayMiddle').textContent = clock(bars[12].start);
+  chart.append(...bars.map((bar) => {
+    const text = `${clock(bar.start)}: ${formatNumber(bar.total)} events${Object.entries(bar.sums).length > 1
+      ? ` (${names.filter((n) => bar.sums[n]).map((n) => `${n} ${formatNumber(bar.sums[n])}`).join(', ')})` : ''}`;
+    if (!bar.total) return h('span', { class: 'day-bar' });     // nothing to open
+    const from = bar.start.toISOString(), to = new Date(bar.start.getTime() + day.bucket_seconds * 1000 - 1).toISOString();
+    return h('a', { class: 'day-bar', href: `/events?mode=custom&from=${from}&to=${to}`, title: text, 'aria-label': text },
+      ['Windows', 'Sysmon'].filter((name) => bar.sums[name]).map((name) => {
+        const part = h('span', { class: `day-part c-${color(name)}` });
+        part.style.display = 'block';
+        part.style.height = `${Math.max(3, (bar.sums[name] / max) * 100)}%`;
+        return part;
+      }));
+  }));
+  if (!total) chart.append(h('p', { class: 'day-empty' }, day.done ? 'No events in the last 24 hours' : 'Counting…'));
+  $('#dayMax').textContent = max ? formatNumber(max) : '';
+  $('#dayHalf').textContent = max > 1 ? formatNumber(Math.round(max / 2)) : '';
+  clear($('#dayLegend')).append(...names.map((name) => h(names.length > 1 ? 'button' : 'span', {
+    class: `legend-item c-${color(name)}`, type: names.length > 1 ? 'button' : null, 'data-source': name,
+    'aria-pressed': names.length > 1 ? String(!hidden.has(name)) : null,
+    title: names.length > 1 ? `${hidden.has(name) ? 'Show' : 'Hide'} ${name} in the chart` : null,
+    onClick: names.length > 1 ? () => {
+      if (!hidden.delete(name)) {
+        if (hidden.size === names.length - 1) { toast('One source stays shown.', 'info'); return; }
+        hidden.add(name);
+      }
+      safeStorage((s) => s.setItem('overviewHidden', [...hidden].join(',')));
+      renderDay(last.day);
+      $(`#dayLegend [data-source="${name}"]`)?.focus();
+    } : null,
+  }, h('i', { 'aria-hidden': 'true' }), name)));
+  [['#dayStart', 0], ['#dayQuarter', 6], ['#dayMiddle', 12], ['#dayThree', 18]].forEach(([id, at]) => {
+    $(id).textContent = bars[at] ? clock(bars[at].start) : '';
+  });
 }
 
 /* Fill a list with as many items as fit; on small screens a short, fixed number. */
@@ -116,6 +149,7 @@ function renderRecent(events, eventsError) {
     body.replaceChildren(h('tr', null, h('td', { colspan: data.windows ? 4 : 3, class: 'empty-cell' }, eventsError ? eventsError.message : 'No events yet.')));
     return;
   }
+  applyTint(body.closest('table'), data.colorStrength);
   fill(body.closest('.fit-list'), body, events.map((event) => {
     const open = () => { location.href = `/events?record=${event.record_id}${event.source ? `&log=${encodeURIComponent(event.source)}` : ''}`; };
     const color = event.source ? data.windowsColor : data.sysmonColor;
@@ -124,7 +158,9 @@ function renderRecent(events, eventsError) {
       data.windows ? h('td', { class: 'nowrap' }, h('span', { class: `badge source-badge c-${color}` }, event.source ? event.log : 'Sysmon')) : null,
       h('td', { class: 'nowrap' }, h('span', { class: 'event-id', title: typeName(event) }, event.id), ' ', typeName(event)),
       h('td', { class: 'event-summary-cell', title: event.details }, event.details));
-    if (data.windows && data.colorRows) row.classList.add('src-row', 'tinted', `c-${color}`);
+    if (data.windows && (data.colorRows || data.colorMarker)) row.classList.add('src-row', `c-${color}`);
+    if (data.windows && data.colorRows) row.classList.add('tinted');
+    if (data.windows && data.colorMarker) row.classList.add('marked');
     return row;
   }));
 }

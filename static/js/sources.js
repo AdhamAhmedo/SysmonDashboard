@@ -27,6 +27,17 @@
     box.addEventListener('change', () => safeStorage((s) => s.setItem('instantSearch', box.checked ? 'on' : 'off')));
   }
 
+  /* ---------- events list: pages or scrolling, kept in this browser ---------- */
+  function setupListSettings() {
+    const paging = $('#eventPaging'), top = $('#eventPageTop');
+    paging.value = safeStorage((s) => s.getItem('eventPaging')) === 'scroll' ? 'scroll' : 'pages';
+    top.checked = safeStorage((s) => s.getItem('eventPageTop')) !== 'off';
+    const show = () => { top.disabled = paging.value === 'scroll'; };
+    paging.addEventListener('change', () => { safeStorage((s) => s.setItem('eventPaging', paging.value)); show(); });
+    top.addEventListener('change', () => safeStorage((s) => s.setItem('eventPageTop', top.checked ? 'on' : 'off')));
+    show();
+  }
+
   /* ---------- chosen logs ---------- */
   function problemBox(problem) {
     return h('div', { class: 'log-problem' }, h('p', null, problem.reason),
@@ -42,6 +53,11 @@
   function renderColors(data) {
     const box = $('#colorRows');
     box.checked = data.color_rows; box.disabled = false;
+    const strength = $('#colorStrength');
+    strength.value = data.color_strength; strength.disabled = false;
+    renderPreview(data);
+    const marker = $('#colorMarker');
+    marker.checked = data.color_marker; marker.disabled = false;
     [['sysmon', 'windows'], ['windows', 'sysmon']].forEach(([name, other]) => {
       const set = $(`#${name}Colors`);
       $$('label', set).forEach((label) => label.remove());
@@ -53,6 +69,12 @@
         return h('label', { class: `swatch c-${color}`, title }, input, h('span', { class: 'key-square', 'aria-hidden': 'true' }), h('span', { class: 'swatch-name' }, title));
       }));
     });
+  }
+
+  function renderPreview(data) {
+    $('#tintPreview tbody').replaceChildren(...[['Sysmon', data.sysmon_color], ['Windows', data.windows_color]].map(([name, color]) =>
+      h('tr', { class: `src-row tinted c-${color}` }, h('td', null, name), h('td', null, 'Example row text'))));
+    applyTint($('#tintPreview'), $('#colorStrength').value);
   }
 
   function render(data) {
@@ -162,9 +184,13 @@
 
   document.addEventListener('DOMContentLoaded', async () => {
     setupSearchSettings();
+    setupListSettings();
     $('#sysmonOn').addEventListener('change', (e) => change({ sysmon: e.target.checked }));
     $('#windowsOn').addEventListener('change', (e) => change({ windows: e.target.checked }));
     $('#colorRows').addEventListener('change', (e) => change({ color_rows: e.target.checked }));
+    $('#colorStrength').addEventListener('input', (e) => applyTint($('#tintPreview'), e.target.value));
+    $('#colorStrength').addEventListener('change', (e) => change({ color_strength: Number(e.target.value) }));
+    $('#colorMarker').addEventListener('change', (e) => change({ color_marker: e.target.checked }));
     $('#logSelectAll').addEventListener('change', (e) => {
       const on = e.target.checked;     // each click below changes this box again
       $$('#logList input').forEach((box) => { if (box.checked !== on) box.click(); });

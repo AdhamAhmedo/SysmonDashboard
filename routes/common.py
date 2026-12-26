@@ -70,7 +70,10 @@ def event_filters():
         raise InputError(f"Choose no more than {MAX_TYPES} event types.")
     since, until = _time_param("from"), _time_param("to")
     if since is None:
-        minutes = parse_int(request.args.get("since_minutes"), "since_minutes", None, 1, 525600)
+        try:
+            minutes = parse_int(request.args.get("since_minutes"), "since_minutes", None, 1, 525600)
+        except InputError:
+            raise InputError("The time range was not understood. Choose the time again.") from None
         since = datetime.now(timezone.utc) - timedelta(minutes=minutes) if minutes else None
     if since and until and since > until:
         raise InputError("The 'from' time must be earlier than the 'to' time.")

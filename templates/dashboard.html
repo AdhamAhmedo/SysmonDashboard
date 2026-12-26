@@ -3,7 +3,7 @@
 {% block body_class %}overview-page{% endblock %}
 {% block content %}
 <h1 class="sr-only">Overview</h1>
-<div id="problemHost" data-windows="{{ '1' if sources.windows else '' }}" data-color-rows="{{ '1' if sources.color_rows else '' }}" data-sysmon-color="{{ sources.sysmon_color }}" data-windows-color="{{ sources.windows_color }}"></div>
+<div id="problemHost" data-windows="{{ '1' if sources.windows else '' }}" data-color-rows="{{ '1' if sources.color_rows else '' }}" data-color-marker="{{ '1' if sources.color_marker else '' }}" data-color-strength="{{ sources.color_strength }}" data-sysmon-color="{{ sources.sysmon_color }}" data-windows-color="{{ sources.windows_color }}"></div>
 <p class="source-problems" id="sourceProblems" role="status"></p>
 
 <section class="alert-band" id="alertBand" aria-label="Open alerts">
@@ -33,8 +33,9 @@
   <div class="overview-main">
     <article class="panel day-panel">
       <div class="panel-heading"><h2>Events per hour</h2><span class="day-legend" id="dayLegend"></span></div>
-      <div class="day-chart" id="dayChart" role="img" aria-label="Events per hour in the last 24 hours"></div>
-      <div class="day-axis" aria-hidden="true"><span id="dayStart"></span><span id="dayMiddle"></span><span>Now</span></div>
+      <div class="day-body"><div class="day-scale" aria-hidden="true"><span id="dayMax"></span><span id="dayHalf"></span><span>0</span></div>
+      <div class="day-chart" id="dayChart" role="group" aria-label="Events per hour in the last 24 hours"></div></div>
+      <div class="day-axis" aria-hidden="true"><span id="dayStart"></span><span id="dayQuarter"></span><span id="dayMiddle"></span><span id="dayThree"></span><span>Now</span></div>
     </article>
     <article class="panel latest-panel">
       <div class="panel-heading"><h2>Latest activity</h2><a class="text-link" href="/events">All events <span aria-hidden="true">→</span></a></div>

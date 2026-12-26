@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone
 
 import re
 
@@ -14,9 +15,9 @@ def _sources():
     return combined_events.choose(request.args.get("view"), request.args.get("log"))
 
 
-def _cursor():
+def _cursor(name="cursor"):
     try:
-        value = json.loads(request.args.get("cursor") or "{}")
+        value = json.loads(request.args.get(name) or "{}")
         return {str(k): int(v) for k, v in value.items()}
     except (ValueError, TypeError, AttributeError):
         raise InputError("The page position is not valid.") from None
@@ -53,6 +54,45 @@ def list_events():
     return jsonify({"success": True, **result})
 
 
+@events_bp.route("/api/events/place")
+@api
+def events_place():
+    """The cursor for row ``row`` of the list (no search text), and how long the list is."""
+    ids, since, until = event_filters()
+    row = parse_int(request.args.get("row"), "row", 0, 0, 100_000_000)
+    sources = _sources()
+    anchor = _cursor("anchor")
+    result = event_counts.place(sources, row, types=ids, start=since, end=until, anchor=anchor or None)
+    position = result.pop("position")
+    if sources == [combined_events.SYSMON]:
+        result["cursor"] = position.get(combined_events.SYSMON)
+    else:
+        result["cursor"] = position or None
+    return jsonify({"success": True, **result})
+
+
+@events_bp.route("/api/events/positions")
+@api
+def events_positions():
+    """Places in the list, to jump to a row number. Sysmon alone uses record numbers, like the list."""
+    ids, since, until = event_filters()
+    text = request.args.get("q", "").strip()
+    if len(text) > 500:
+        raise InputError("The search is too long.")
+    step = parse_int(request.args.get("step"), "step", 100, 1, 500)
+    want = parse_int(request.args.get("want"), "want", 1, 1, 100_000_000)
+    sources = _sources()
+    alone = sources == [combined_events.SYSMON]
+    before = parse_int(request.args.get("before"), "before", None, 1) if alone else None
+    cursor = ({combined_events.SYSMON: before} if before else {}) if alone else _cursor()
+    result = combined_events.positions(sources, text=text or None, since=since, until=until, cursor=cursor,
+                                       types=ids, step=step, want=want)
+    if alone:
+        result["cursors"] = [c[combined_events.SYSMON] for c in result["cursors"]]
+        result["next_cursor"] = result["next_cursor"] and result["next_cursor"][combined_events.SYSMON]
+    return jsonify({"success": True, **result})
+
+
 @events_bp.route("/api/events/matches")
 @api
 def events_matches():
@@ -68,6 +108,20 @@ def events_matches():
 @api
 def events_counts():
     return jsonify({"success": True, **event_counts.counts(_sources())})
+
+
+@events_bp.route("/api/events/timeline")
+@api
+def events_timeline():
+    ids, since, until = event_filters()
+    if since and not until:
+        until = datetime.now(timezone.utc)
+    buckets = parse_int(request.args.get("buckets"), "buckets", 120, 10, 400)
+    offset = parse_int(request.args.get("offset"), "offset", None, -86400, 86400)
+    return jsonify({"success": True, **event_counts.timeline(_sources(), start=since, end=until, types=ids,
+                                                             buckets=buckets, offset=offset,
+                                                             refresh=request.args.get("counted") != "1",
+                                                             clamp=request.args.get("clamp") == "1")})
 
 
 @events_bp.route("/api/events/summary")

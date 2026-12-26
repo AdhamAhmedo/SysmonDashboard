@@ -1,7 +1,9 @@
+from datetime import datetime, timedelta, timezone
+
 from flask import Blueprint, jsonify, redirect, render_template, request, url_for
 
 from routes.common import api
-from services import (alert_service, combined_events, day_activity, event_counts, event_service, log_sources,
+from services import (alert_service, combined_events, event_counts, event_service, log_sources,
                       monitoring, sysmon_service)
 from services.alert_monitor import monitor
 
@@ -41,8 +43,10 @@ def overview():
         "alerts": alert_service.alert_overview(), "monitor": monitor.status(),
         "mixed": mixed, "sysmon_shown": combined_events.SYSMON in sources,
         "events_error": None, "recent_events": [], "problems": [],
-        "totals": event_counts.counts(sources), "day": day_activity.counts(sources),
+        "totals": event_counts.counts(sources),
     }
+    now = datetime.now(timezone.utc)          # the totals above have just read the logs
+    payload["day"] = event_counts.timeline(sources, start=now - timedelta(hours=24), end=now, buckets=24, refresh=False)
     try:
         if mixed:
             latest = combined_events.search(sources, limit=RECENT_EVENTS)

@@ -2,7 +2,7 @@
 
 const state = {
   events: [], cursors: [null], page: 0, nextCursor: null, more: false, capped: false, scanned: 0,
-  logRecords: null, requestId: 0, stop: false, offsets: [0], failed: false, stopped: false, applied: null,
+  logRecords: null, requestId: 0, toTop: false, stop: false, offsets: [0], failed: false, stopped: false, applied: null,
 };
 
 const TYPE_OPTIONS = [
@@ -20,6 +20,8 @@ const FILTER_KEYS = ['view', 'log', 'q', 'type', 'mode', 'at', 'tol', 'from', 't
 let typePicker = null;
 let logPicker = null;     // only when Windows logs are on
 const split = (text) => (text ? text.split(',') : []);
+const scrollMode = () => safeStorage((s) => s.getItem('eventPaging')) === 'scroll';
+const pageFromTop = () => safeStorage((s) => s.getItem('eventPageTop')) !== 'off';
 
 /* ---------- columns ---------- */
 function stored(key, fallback) {
@@ -155,18 +157,35 @@ function visibleColumns() {
 function rowColors() {
   const data = $('#filterForm').dataset;
   const sourceHidden = windowsOn() && !visibleColumns().some((c) => c.key === 'log');
-  // With the Source column hidden, the colored edge stays even when row coloring is off.
-  return { use: windowsOn() && (Boolean(data.colorRows) || sourceHidden), tint: Boolean(data.colorRows), sourceHidden,
+  return { use: windowsOn() && Boolean(data.colorRows || data.colorMarker), tint: Boolean(data.colorRows), marker: Boolean(data.colorMarker), sourceHidden,
     sysmon: data.sysmonColor, windows: data.windowsColor };
 }
+/* The squares in the footer: select one to hide or show that source. */
 function renderColorKey() {
   const key = $('#sourceKey');
   if (!key) return;
   const colors = rowColors(), view = currentView();
-  key.hidden = !colors.use;
-  key.replaceChildren(...[['sysmon', 'Sysmon'], ['windows', 'Windows']]
-    .filter(([name]) => view === 'both' || view === name)
-    .map(([name, text]) => h('span', { class: `source-key c-${colors[name]}` }, h('span', { class: 'key-square', 'aria-hidden': 'true' }), text)));
+  const both = Boolean($('#filterForm').dataset.sysmon);
+  key.hidden = !both;
+  if (!both) return;
+  const focused = document.activeElement?.dataset?.source;
+  key.replaceChildren(...[['sysmon', 'Sysmon'], ['windows', 'Windows']].map(([name, text]) => {
+    const on = view === 'both' || view === name;
+    return h('button', { type: 'button', class: `source-key c-${colors[name]}`, 'data-source': name, 'aria-pressed': String(on),
+      title: on ? `Hide ${text} events` : `Show ${text} events`, onClick: () => toggleSource(name) },
+    h('span', { class: 'key-square', 'aria-hidden': 'true' }), text);
+  }));
+  if (focused) $(`#sourceKey [data-source="${focused}"]`)?.focus();
+}
+function setView(view) {
+  const input = $('#sourceView');
+  if (input) input.value = view === 'sysmon' || view === 'windows' ? view : '';
+}
+function toggleSource(name) {
+  const view = currentView(), other = name === 'sysmon' ? 'windows' : 'sysmon';
+  if (view === name) { toast('One source stays shown.', 'info'); return; }
+  setView(view === 'both' ? other : 'both');
+  showSourceInputs(); renderColorKey(); startOver();
 }
 
 /* ---------- Windows logs: the switch and filter exist only when they are turned on ---------- */
@@ -174,8 +193,7 @@ function windowsOn() { return Boolean($('#filterForm').dataset.windows); }
 function currentView() {
   if (!windowsOn()) return 'sysmon';
   if (!$('#filterForm').dataset.sysmon) return 'windows';
-  const checked = $('input[name="sourceView"]:checked');
-  return checked ? checked.value : 'both';
+  return $('#sourceView').value || 'both';
 }
 function showSourceInputs() {
   const view = currentView();
@@ -236,13 +254,13 @@ function readFilters() {
 function writeFilters(f) {
   if (windowsOn()) {
     const view = f.view || (f.type ? 'sysmon' : '');       // a link with an event type is about Sysmon
-    const radio = $(`input[name="sourceView"][value="${view === 'sysmon' || view === 'windows' ? view : 'both'}"]`);
-    if (radio) radio.checked = true;
+    setView(view);
     logPicker.set(split(f.log));
   }
   $('#searchInput').value = f.q || '';
   typePicker.set(split(f.type));
   $('#timeMode').value = f.mode || '';
+  if ($('#timeMode').value !== (f.mode || '')) $('#timeMode').value = '';     // an old or edited address
   $('#atTime').value = f.at ? toLocalInput(new Date(f.at)) : '';
   $('#atTol').value = f.tol || '0';
   $('#fromTime').value = f.from ? toLocalInput(new Date(f.from)) : '';
@@ -254,9 +272,24 @@ function writeFilters(f) {
 
 function showTimeInputs() {
   const mode = $('#timeMode').value;
+  const exact = mode === 'around' || mode === 'custom';
   $('.time-pick').classList.toggle('is-any', !mode);
   $('#timeAround').hidden = mode !== 'around';
   $('#timeCustom').hidden = mode !== 'custom';
+  $('#timeEdit').hidden = !exact;
+  if (!exact) openTimeBox(false);
+  const f = { mode, at: $('#atTime').value, from: $('#fromTime').value, to: $('#toTime').value };
+  $('#timeHint').textContent = exact && !timeActive(f) ? 'Enter a time to filter.' : '';
+}
+function openTimeBox(open) {
+  $('#timePop').hidden = !open;
+  $('#timeEdit').setAttribute('aria-expanded', String(open));
+}
+/* Is there a time limit in force? "Around a moment" with no moment is not one. */
+function timeActive(f) {
+  if (f.mode === 'around') return Boolean(f.at);
+  if (f.mode === 'custom') return Boolean(f.from || f.to);
+  return /^\d+$/.test(f.mode || '');
 }
 
 function syncUrl() {
@@ -287,7 +320,7 @@ function timeParams(params, f) {
   } else if (f.mode === 'custom') {
     if (f.from) params.set('from', f.from);
     if (f.to) params.set('to', new Date(new Date(f.to).getTime() + 999).toISOString());
-  } else if (f.mode) {
+  } else if (timeActive(f) && f.mode !== 'around') {
     params.set('since_minutes', f.mode);
   }
   return params;
@@ -297,7 +330,7 @@ function typeParams(params, f) {
   return addTypeParams(params, split(f.type));
 }
 
-function hasNarrowFilters(f = readFilters()) { return Boolean(f.type || f.mode); }
+function hasNarrowFilters(f = readFilters()) { return Boolean(f.type) || timeActive(f); }
 
 /* A pasted date/time (as shown in the table, or as stored) means "show me that moment". */
 function detectMoment(text) {
@@ -320,7 +353,7 @@ function showProblem(error) {
   const host = $('#eventsProblem');
   if (!error) { host.replaceChildren(); return; }
   host.replaceChildren(h('div', { class: 'notice notice-warning', role: 'alert' },
-    h('strong', null, friendly(error)), ' ', eventErrorHelp(error.kind),
+    h('strong', null, 'The events could not be loaded. '), friendly(error), ' ', eventErrorHelp(error.kind),
     error.kind === 'not_found' ? [' ', h('a', { class: 'text-link', href: '/settings#setup' }, 'Open the setup guide')] : null));
 }
 
@@ -350,35 +383,48 @@ function cellFor(column, event) {
   }
 }
 
-function renderTable() {
-  const columns = visibleColumns();
+function drawHead(columns = visibleColumns()) {
   $('#eventHead').replaceChildren(h('tr', null, h('th', { scope: 'col', class: 'row-number' }, '#'), columns.map(headCell)));
-  const rows = [];
-  const colors = rowColors();
+}
+function noteRow(text, columns, onClick = null) {
+  return h('tr', { class: 'note-row' }, h('td', { colspan: columns + 1, class: 'empty-cell' },
+    onClick ? h('button', { type: 'button', class: 'text-link link-button', onClick }, text) : text));
+}
+function emptyText() {
+  if ($('#searchInput').value || hasNarrowFilters()) return 'No events match these filters.';
+  return currentView() === 'sysmon' ? 'No events yet. If Sysmon is installed, use the computer for a moment and press Refresh.' : 'No events in the chosen logs.';
+}
+
+function eventRow(event, number, columns, colors, open) {
+  const row = h('tr', { tabindex: '0', class: 'clickable-row', 'aria-label': `${windowsOn() ? `${event.source ? event.log : 'Sysmon'}: ` : ''}${typeName(event)} at ${formatTime(event.time)}. Press Enter for details.` },
+    h('td', { class: 'row-number' }, formatNumber(number)), columns.map((c) => cellFor(c, event)));
+  if (colors.use) row.classList.add('src-row', `c-${event.source ? colors.windows : colors.sysmon}`);
+  if (colors.use && colors.tint) row.classList.add('tinted');
+  if (colors.use && colors.marker) row.classList.add('marked');
+  if (colors.sourceHidden) row.title = event.source ? event.log : 'Sysmon';
+  if (widthMode() !== 'auto') [...row.cells].forEach((td) => { td.title = td.title || td.textContent; });
+  row.addEventListener('click', open);
+  row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  return row;
+}
+
+function renderTable() {
+  applyTint($('.event-table'), $('#filterForm').dataset.colorStrength);
   renderColorKey();
-  if (!state.events.length) {
-    const filtered = $('#searchInput').value || hasNarrowFilters();
-    rows.push(h('tr', null, h('td', { colspan: columns.length + 1, class: 'empty-cell' },
-      filtered ? 'No events match these filters.' : (currentView() === 'sysmon' ? 'No events yet. If Sysmon is installed, use the computer for a moment and press Refresh.' : 'No events in the chosen logs.'))));
-  }
-  state.events.forEach((event, index) => {
-    const row = h('tr', { tabindex: '0', class: 'clickable-row', 'aria-label': `${windowsOn() ? `${event.source ? event.log : 'Sysmon'}: ` : ''}${typeName(event)} at ${formatTime(event.time)}. Press Enter for details.` },
-      h('td', { class: 'row-number' }, formatNumber(state.offsets[state.page] + index + 1)), columns.map((c) => cellFor(c, event)));
-    if (colors.use) row.classList.add('src-row', `c-${event.source ? colors.windows : colors.sysmon}`);
-    if (colors.use && colors.tint) row.classList.add('tinted');
-    if (colors.sourceHidden) row.title = event.source ? event.log : 'Sysmon';
-    row.addEventListener('click', () => openDetail(index));
-    row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(index); } });
-    rows.push(row);
-  });
-  if (widthMode() !== 'auto') rows.forEach((row) => [...row.cells].forEach((td) => { td.title = td.title || td.textContent; }));
+  if (scrollMode()) { if (Scroller.filters()) Scroller.redraw(); return; }
+  const columns = visibleColumns();
+  const colors = rowColors();
+  drawHead(columns);
+  const rows = state.events.length
+    ? state.events.map((event, index) => eventRow(event, state.offsets[state.page] + index + 1, columns, colors, () => showDetail(state.events, index)))
+    : [noteRow(emptyText(), columns.length)];
   applyWidths();
   $('#eventRows').replaceChildren(...rows);   // swapped in one step: the page never collapses, so it never jumps
 }
 
-function openDetail(index) {
+function showDetail(items, index) {
   EventDetail.open({
-    items: state.events, index, terms: state.highlight || parseTerms($('#searchInput').value),
+    items, index, terms: state.highlight || parseTerms($('#searchInput').value),
     load: async (item) => { const data = await api(recordUrl(item)); return { event: data.event, source: 'live', alert: null }; },
   });
 }
@@ -391,6 +437,7 @@ function renderMeta(searching = false) {
   $('#pageInfo').textContent = `Page ${state.page + 1}`;
   $('#newerPage').disabled = state.page === 0 || searching;
   $('#olderPage').disabled = !state.more || searching;
+  $('.pagination-controls').hidden = scrollMode();
   const note = $('#searchNote');
   const nodes = [];
   if (!searching && state.capped) {
@@ -408,12 +455,23 @@ function updateProgress(collected) {
 }
 
 /* ---------- loading ---------- */
+function pageParams(f, limit, cursor) {
+  const params = sourceParams(typeParams(timeParams(new URLSearchParams(), f), f), f);
+  params.set('limit', String(limit));
+  if (f.q) params.set('q', f.q);
+  const added = visibleColumns().filter((c) => c.field).map((c) => c.field);
+  if (added.length) params.set('fields', added.join(','));
+  if (cursor) params.set(typeof cursor === 'object' ? 'cursor' : 'before', typeof cursor === 'object' ? JSON.stringify(cursor) : cursor);
+  return params;
+}
+
 async function loadPage({ append = false } = {}) {
+  const f = state.applied || readFilters();     // text typed but not yet searched stays out of paging
+  if (scrollMode()) { renderColorKey(); applyTint($('.event-table'), $('#filterForm').dataset.colorStrength); await Scroller.start(f); return; }
   state.searching = true; state.failed = false; state.stopped = false;
   renderStatus();     // the busy sign shows at once
   const mine = ++state.requestId;
   state.stop = false;
-  const f = state.applied || readFilters();     // text typed but not yet searched stays out of paging
   const limit = Number(f.size);
   let cursor = append ? state.nextCursor : state.cursors[state.page];
   let collected = append ? [...state.events] : [];
@@ -424,13 +482,7 @@ async function loadPage({ append = false } = {}) {
   $('#searchProgress').hidden = true;
   try {
     for (;;) {
-      const params = sourceParams(typeParams(timeParams(new URLSearchParams(), f), f), f);
-      params.set('limit', String(Math.max(1, limit - collected.length)));
-      if (f.q) params.set('q', f.q);
-      const added = visibleColumns().filter((c) => c.field).map((c) => c.field);
-      if (added.length) params.set('fields', added.join(','));
-      if (cursor) params.set(typeof cursor === 'object' ? 'cursor' : 'before', typeof cursor === 'object' ? JSON.stringify(cursor) : cursor);
-      const data = await api(`/api/events?${params}`);
+      const data = await api(`/api/events?${pageParams(f, Math.max(1, limit - collected.length), cursor)}`);
       if (mine !== state.requestId) return;
       collected = collected.concat(data.events);
       state.scanned += data.scanned;
@@ -449,17 +501,104 @@ async function loadPage({ append = false } = {}) {
     state.capped = false;
     state.failed = true;
     showProblem(error);
-    if (!error.kind) toast(friendly(error), 'error');
   } finally {
     if (mine === state.requestId) { wrap.setAttribute('aria-busy', 'false'); $('#searchProgress').hidden = true; }
   }
-  if (mine === state.requestId) { renderTable(); renderMeta(false); }
+  if (mine !== state.requestId) return;
+  renderTable();
+  renderMeta(false);
+  if (state.toTop) { state.toTop = false; showTop(); }
+}
+function showTop() {
+  const wrap = $('#tableWrap');
+  wrap.scrollTop = 0;
+  if (wrap.getBoundingClientRect().top < 0) wrap.scrollIntoView();
+}
+
+/* "#5000" in the search box: go to that row of the list. */
+const jumpNumber = (text) => { const found = /^\s*#\s*([\d,]{1,9})\s*$/.exec(text); return found ? Number(found[1].replaceAll(',', '')) : 0; };
+
+/* "Last hour" moves with the clock. A list that is read by row number needs a fixed start. */
+function pinned(f) {
+  if (!timeActive(f) || f.mode === 'around' || f.mode === 'custom') return f;
+  return { ...f, mode: 'custom', from: new Date(Date.now() - Number(f.mode) * 60000).toISOString(), to: '' };
+}
+/* Where a row is, from the index of the log: nothing is read, so any row is as quick as the first. */
+function findPlace(f, row, anchor) {
+  const params = pageParams(f, 1, null);
+  params.set('row', String(row));
+  if (anchor) params.set('anchor', JSON.stringify(anchor));
+  return api(`/api/events/place?${params}`);
+}
+
+async function goToRow(wanted) {
+  const f = state.applied || readFilters();
+  const step = scrollMode() ? Scroller.CHUNK : Number(f.size);
+  if (!f.q && scrollMode() && Scroller.indexed()) { Scroller.show(wanted); return; }
+  const mine = ++state.requestId;
+  if (scrollMode()) Scroller.stop();
+  state.searching = true; state.stop = false; renderStatus();
+  const current = () => mine === state.requestId && !state.stop;
+  const giveUp = () => { state.searching = false; $('#searchProgress').hidden = true; if (scrollMode()) Scroller.resume(); else renderStatus(); };
+  const progress = (text) => { $('#searchProgress').hidden = false; $('#progressBar').removeAttribute('value'); $('#progressText').textContent = text; };
+  let number = wanted, place = null;
+  const cursors = [];
+  try {
+    if (!f.q) {
+      const filters = pinned(f);
+      for (;;) {
+        place = await findPlace(filters, 0);
+        if (!current()) return;
+        if (place.done) break;                       // only while a large log is counted for the first time
+        progress(`Counting events… ${formatNumber(place.total)}`);
+        await new Promise((resolve) => { setTimeout(resolve, 300); });
+      }
+      number = Math.min(wanted, place.total);
+      if (number) place = { ...(await findPlace(filters, Math.floor((number - 1) / step) * step, place.anchor)), total: place.total };
+    } else {
+      // Search text has to be read; never further than the number of matches, when that is known.
+      if (matches.active && !matches.busy && !matches.failed) number = Math.min(wanted, matches.count);
+      let cursor = null, found = 0;
+      while (found < number) {
+        const params = pageParams(f, 1, cursor);
+        params.set('step', String(step));
+        params.set('want', String(number - found));
+        const data = await api(`/api/events/positions?${params}`);
+        if (!current()) return;
+        cursors.push(...data.cursors);
+        found += data.matched; cursor = data.next_cursor;
+        if (data.done) break;
+        progress(`Searching the text up to #${formatNumber(number)} · ${formatNumber(found)}`);
+      }
+      number = Math.min(number, found);
+    }
+  } catch (error) { toast(friendly(error), 'error'); giveUp(); return; }
+  if (!current()) return;
+  if (!number) { toast('There are no events in this list.', 'info'); giveUp(); return; }
+  if (number < wanted) toast(`The list ends at #${formatNumber(number)}.`, 'info');
+  $('#searchProgress').hidden = true;
+  state.searching = false;
+  if (scrollMode()) {
+    if (!f.q) { await Scroller.start(f); Scroller.show(number); } else await Scroller.jump(cursors.slice(0, Math.floor((number - 1) / step)), number, number);
+    return;
+  }
+  const page = Math.floor((number - 1) / step);
+  if (place) { state.cursors = []; state.cursors[0] = null; if (page) state.cursors[page] = place.cursor; }
+  else state.cursors = [null, ...cursors.slice(0, page)];
+  state.offsets = Array.from({ length: page + 1 }, (_, i) => i * step);
+  state.page = page;
+  await loadPage();
+  const row = $$('#eventRows tr.clickable-row')[number - 1 - page * step];
+  row?.classList.add('is-target');
+  row?.scrollIntoView({ block: 'center' });
+  row?.focus({ preventScroll: true });
 }
 
 /* Stop: keep what has been found, ignore answers still on the way. */
 function stopSearch() {
   state.stop = true;
   matches.request += 1; matches.busy = false;
+  if (scrollMode()) { Scroller.stop(); state.stopped = true; $('#searchProgress').hidden = true; renderMeta(false); return; }
   if (state.searching) {
     state.requestId += 1;
     if (!state.scanned) { state.events = []; state.nextCursor = null; state.more = false; state.capped = false; }
@@ -478,11 +617,27 @@ function goOlder() {
   state.cursors.push(state.nextCursor);
   state.offsets[state.page + 1] = state.offsets[state.page] + state.events.length;
   state.page += 1;
+  state.toTop = pageFromTop();
   loadPage();
 }
-function goNewer() { if (state.page > 0) { state.page -= 1; loadPage(); } }
+async function goNewer() {
+  if (state.page === 0 || state.searching) return;
+  const page = state.page - 1;
+  if (state.cursors[page] === undefined) {       // the page before a jump was never read
+    try {
+      state.cursors[page] = (await findPlace(pinned(state.applied || readFilters()), page * Number($('#pageSize').value))).cursor;
+    } catch (error) { toast(friendly(error), 'error'); return; }
+  }
+  state.page = page; state.toTop = pageFromTop(); loadPage();
+}
 
-function startOver() {
+function startOver(moving = false) {
+  const wanted = jumpNumber($('#searchInput').value);
+  if (wanted) {   // the list stays as it is filtered; only the place changes
+    $('#searchInput').value = state.applied?.q || '';
+    goToRow(wanted);
+    return;
+  }
   const moment = detectMoment($('#searchInput').value);
   if (moment) {   // the search box held a date and time: go to that moment instead of searching for the text
     $('#timeMode').value = 'around';
@@ -495,20 +650,77 @@ function startOver() {
   syncUrl();
   $('#pendingSearch').hidden = true;
   state.applied = readFilters();
-  state.cursors = [null]; state.page = 0;
-  loadPage(); loadTimeline(); loadCounts(); loadMatches();
+  state.cursors = [null]; state.page = 0; state.toTop = true;
+  loadPage(); loadTimeline(moving === true); if (moving !== true) loadCounts(); loadMatches();
 }
 
-/* ---------- timeline ---------- */
-function showZoom() {
-  const f = readFilters();
-  const active = f.mode === 'custom' || f.mode === 'around';
-  $('#zoomInfo').hidden = !active;
-  if (active) {
-    const a = f.mode === 'around' ? new Date(new Date(f.at).getTime() - Number(f.tol) * 1000) : (f.from ? new Date(f.from) : null);
-    const b = f.mode === 'around' ? new Date(new Date(f.at).getTime() + Number(f.tol) * 1000) : (f.to ? new Date(f.to) : null);
-    $('#zoomText').textContent = `${a ? formatTime(a.toISOString()) : 'The start'}  to  ${b ? formatTime(b.toISOString()) : 'now'}`;
+/* ---------- timeline: from the first event to the last, or the chosen time ---------- */
+let timelineRequest = 0;
+let dragged = null;       // the bar where a drag across the chart began
+let chartRange = null;    // no time filter: null = the last 24 hours, 'all', or {from, to}
+let chartData = null;     // what is drawn: {from, to, first, last} in milliseconds
+const MIN_SPAN = 60000;
+const DAY = 86400000;
+
+function spanText(ms) {
+  const seconds = Math.round(ms / 1000);
+  for (const [size, name] of [[86400, 'day'], [3600, 'hour'], [60, 'minute'], [1, 'second']]) {
+    if (seconds >= size || size === 1) {
+      const count = Math.round((seconds / size) * (seconds / size < 10 ? 10 : 1)) / (seconds / size < 10 ? 10 : 1);
+      return `${formatNumber(count)} ${name}${count === 1 ? '' : 's'}`;
+    }
   }
+  return '';
+}
+/* The slider: 0 shows everything, 100 one minute. Each step narrows by the same factor. */
+const wholeSpan = () => Math.max(MIN_SPAN * 2, chartData.last - chartData.first);
+const spanAt = (value) => wholeSpan() * (MIN_SPAN / wholeSpan()) ** (value / 100);
+const sliderAt = (span) => Math.max(0, Math.min(100, Math.round((100 * Math.log(span / wholeSpan())) / Math.log(MIN_SPAN / wholeSpan()))));
+
+/* Show this range. With a time filter in force the list follows; without one only the chart moves. */
+function showRange(from, to) {
+  if (!chartData) return;
+  const span = to - from;
+  const filtered = timeActive(readFilters());
+  if (span >= chartData.last - chartData.first) {
+    chartRange = 'all';
+    if (filtered) { $('#timeMode').value = ''; showTimeInputs(); startOver(); } else loadTimeline(true);
+    return;
+  }
+  if (to > chartData.last) { to = chartData.last; from = to - span; }
+  if (from < chartData.first) { from = chartData.first; to = from + span; }
+  Object.assign(chartData, { from, to });       // a second click moves on from here, not from what is still drawn
+  if (filtered) zoomTo(new Date(from), new Date(to + 1));
+  else { chartRange = { from, to }; loadTimeline(true); }
+}
+function setupChartRange() {
+  const slider = $('#rangeZoom');
+  const wanted = () => spanAt(Number(slider.value));
+  slider.addEventListener('input', () => { if (chartData) $('#rangeText').textContent = Number(slider.value) ? spanText(wanted()) : 'All'; });
+  slider.addEventListener('change', () => {
+    if (!chartData) return;
+    if (!Number(slider.value)) showRange(chartData.first, chartData.last);
+    else { const end = Math.min(chartData.to, chartData.last); showRange(end - wanted(), end); }
+  });
+  [['#rangeBack', -1], ['#rangeForward', 1]].forEach(([id, way]) => $(id).addEventListener('click', () => {
+    if (!chartData) return;
+    const step = ((chartData.to - chartData.from) / 2) * way;
+    showRange(chartData.from + step, Math.min(chartData.to, chartData.last) + step);
+  }));
+}
+/* The controls under the chart show where we are. */
+function showRangeControls(data) {
+  const slider = $('#rangeZoom');
+  const known = Boolean(data.first);
+  chartData = known ? { first: Date.parse(data.first), last: Date.parse(data.last) + 1,      // +1: browsers drop microseconds
+    from: Date.parse(data.start || data.first), to: Date.parse(data.end || data.last) + 1 } : null;
+  $('#rangeBack').disabled = !known || chartData.from <= chartData.first;
+  $('#rangeForward').disabled = !known || chartData.to >= chartData.last;
+  slider.disabled = !known;
+  if (!known) { $('#rangeText').textContent = ''; return; }
+  const everything = chartData.from <= chartData.first && chartData.to >= chartData.last;
+  slider.value = everything ? 0 : sliderAt(chartData.to - chartData.from);
+  $('#rangeText').textContent = everything ? 'All' : spanText(chartData.to - chartData.from);
 }
 
 function zoomTo(start, endExclusive) {
@@ -516,43 +728,112 @@ function zoomTo(start, endExclusive) {
   $('#fromTime').value = toLocalInput(start);
   $('#toTime').value = toLocalInput(new Date(endExclusive.getTime() - 1));
   showTimeInputs();
-  startOver();
+  startOver(true);
 }
 
 function chartMessage(text) {
   const note = $('#timelineNote');
   note.textContent = text; note.className = 'chart-message';
+  $('#timelineMax').textContent = ''; $('#timelineHalf').textContent = '';
 }
 
-async function loadTimeline() {
-  showZoom();
-  try {
-    const f = readFilters();
-    const data = await api(`/api/events/summary?${sourceParams(typeParams(timeParams(new URLSearchParams(), f), f), f)}`);
-    state.logRecords = data.log && data.log.records;
-    const timeline = $('#eventTimeline');
-    if (!data.timeline.length || !data.sample_size) {
-      timeline.replaceChildren();
-      chartMessage('No events in this period.'); $('#timelineStart').textContent = ''; $('#timelineEnd').textContent = '';
-      return;
-    }
-    const max = Math.max(1, ...data.timeline.map((b) => b.count));
-    const width = data.bucket_seconds;
-    const bars = data.timeline.map((bucket) => {
-      const startDate = new Date(bucket.time);
-      const label = `${formatTime(bucket.time)}, ${formatDuration(width)}: ${bucket.count} events. Select to zoom in.`;
-      const bar = h('button', { class: 'timeline-bar', type: 'button', title: label, 'aria-label': label, onClick: () => zoomTo(startDate, new Date(startDate.getTime() + width * 1000)) });
-      bar.style.height = `${Math.max(bucket.count ? 4 : 1, (bucket.count / max) * 100)}%`;
-      return bar;
+function timelineBars(data) {
+  const colors = rowColors();
+  const width = data.bucket_seconds * 1000;
+  const totals = data.bars.map((bar) => Object.values(bar.counts).reduce((a, b) => a + b, 0));
+  const max = Math.max(1, ...totals);        // the tallest bar fills the chart
+  const nodes = data.bars.map((bucket, index) => {
+    const start = new Date(bucket.start);
+    const sysmon = bucket.counts.sysmon || 0;
+    const count = totals[index];
+    if (!count) return h('span', { class: 'timeline-bar is-empty', 'data-index': index });     // nothing to open
+    const detail = windowsOn() ? ` (Sysmon ${formatNumber(sysmon)}, Windows ${formatNumber(count - sysmon)})` : '';
+    const label = `${formatTime(bucket.start)}, ${formatDuration(data.bucket_seconds)}: ${formatNumber(count)} events${detail}. Select to zoom in.`;
+    const parts = [['windows', count - sysmon], ['sysmon', sysmon]].filter(([, n]) => n).map(([name, n]) => {
+      const part = h('span', { class: `bar-part${windowsOn() ? ` c-${colors[name]}` : ''}` });
+      part.style.flexGrow = n;
+      return part;
     });
-    timeline.replaceChildren(...bars);
-    $('#timelineNote').className = 'sr-only';
-    $('#timelineNote').textContent = `Each bar is ${formatDuration(width)}. Click a bar to zoom in. ` +
-      (data.truncated ? `Shows the newest ${formatNumber(data.sample_limit)} events of this period.` : `${formatNumber(data.sample_size)} events.`);
-    timeline.title = data.truncated ? `Shows the newest ${formatNumber(data.sample_limit)} events of this period.` : '';
-    $('#timelineStart').textContent = formatTime(data.range_start || data.oldest);
-    $('#timelineEnd').textContent = formatTime(data.range_end || data.newest);
-  } catch (error) { chartMessage('The chart is unavailable right now.'); }
+    const bar = h('button', { class: 'timeline-bar', type: 'button', title: label, 'aria-label': label, 'data-index': index,
+      onClick: () => zoomTo(new Date(Math.max(start.getTime(), Date.parse(data.start))),
+        new Date(Math.min(start.getTime() + width, timeActive(readFilters()) ? Date.parse(data.end) + 1 : Infinity))) }, parts);
+    bar.style.height = `${(count / max) * 100}%`;
+    bar.style.minHeight = `${parts.length * 5}px`;       // a few events beside many must still be seen
+    return bar;
+  });
+  return { nodes, max };
+}
+
+async function loadTimeline(moving = false) {
+  const mine = ++timelineRequest;
+  const f = readFilters();
+  const chart = $('#eventTimeline');
+  const filtered = timeActive(f);
+  const ask = (range) => {
+    const params = sourceParams(typeParams(timeParams(new URLSearchParams(), f), f), f);
+    if (range) {
+      params.set('from', new Date(range.from).toISOString());
+      if (range.to) params.set('to', new Date(range.to).toISOString());
+    }
+    params.set('buckets', String(Math.max(30, Math.min(200, Math.round((chart.clientWidth || 720) / 8)))));
+    params.set('offset', String(-new Date().getTimezoneOffset() * 60));
+    if (!filtered) params.set('clamp', '1');
+    if (moving) params.set('counted', '1');
+    return api(`/api/events/timeline?${params}`);
+  };
+  try {
+    let data = await ask(filtered || chartRange === 'all' ? null : (chartRange || { from: Date.now() - DAY }));
+    // Nothing in the last 24 hours: show the 24 hours up to the last event instead.
+    if (!filtered && !chartRange && !data.total && data.done && data.last) {
+      const last = Date.parse(data.last) + 1;
+      data = await ask({ from: last - DAY, to: last });
+    }
+    if (mine !== timelineRequest) return;
+    showRangeControls(data);
+    if (!data.total) {
+      chart.replaceChildren();
+      chartMessage(data.done ? 'No events in this period.' : 'Counting events…');
+      $('#timelineStart').textContent = ''; $('#timelineEnd').textContent = '';
+    } else {
+      const { nodes, max } = timelineBars(data);
+      chart.replaceChildren(...nodes);
+      chart.bars = data.bars; chart.width = data.bucket_seconds;
+      $('#timelineNote').className = 'sr-only';
+      $('#timelineNote').textContent = `Each bar is ${formatDuration(data.bucket_seconds)}. Click a bar, or drag across several, to zoom in. ${formatNumber(data.total)} events.`;
+      $('#timelineMax').textContent = formatNumber(max);
+      $('#timelineHalf').textContent = max > 1 ? formatNumber(Math.round(max / 2)) : '';
+      $('#timelineStart').textContent = formatTime(data.start);
+      $('#timelineEnd').textContent = formatTime(data.end);
+    }
+    if (!data.done) setTimeout(() => { if (mine === timelineRequest) loadTimeline(); }, 700);
+  } catch (error) { if (mine === timelineRequest) { chart.replaceChildren(); chartMessage('The chart is unavailable right now.'); } }
+}
+
+function setupChartDrag() {
+  const chart = $('#eventTimeline');
+  // By position along the chart, so the gaps between bars and short bars count too.
+  const indexAt = (e) => {
+    const box = chart.getBoundingClientRect();
+    if (e.clientY < box.top - 20 || e.clientY > box.bottom + 20) return null;
+    const bars = $$('.timeline-bar', chart);
+    const found = bars.findIndex((bar) => e.clientX < bar.getBoundingClientRect().right + 1);
+    return found < 0 ? null : found;
+  };
+  const mark = (to) => $$('.timeline-bar', chart).forEach((bar, i) => bar.classList.toggle('is-picked',
+    dragged !== null && to !== null && i >= Math.min(dragged, to) && i <= Math.max(dragged, to) && to !== dragged));
+  chart.addEventListener('pointerdown', (e) => { if (e.button === 0) dragged = indexAt(e); });
+  chart.addEventListener('pointermove', (e) => { if (dragged !== null) mark(indexAt(e)); });
+  addEventListener('pointerup', (e) => {
+    if (dragged === null) return;
+    const to = indexAt(e), from = dragged;
+    mark(null); dragged = null;
+    if (to === null || to === from) return;        // a plain click: the bar handles it
+    const picked = $$('.timeline-bar', chart).slice(Math.min(from, to), Math.max(from, to) + 1);
+    if (picked.every((bar) => bar.classList.contains('is-empty'))) return;
+    const first = new Date(chart.bars[Math.min(from, to)].start);
+    const last = new Date(chart.bars[Math.max(from, to)].start);
+    zoomTo(first, new Date(last.getTime() + chart.width * 1000));
+  });
 }
 
 /* ---------- the chart can be hidden; the choice is remembered ---------- */
@@ -575,12 +856,12 @@ function setupChartToggle() {
 function setupChartResize() {
   const grip = $('#chartGrip'), chart = $('#eventTimeline');
   const set = (pixels) => {
-    const height = Math.max(24, Math.min(260, Math.round(pixels)));
+    const height = Math.max(36, Math.min(260, Math.round(pixels)));
     chart.style.height = chart.style.minHeight = `${height}px`;
     grip.setAttribute('aria-valuenow', height);
     return height;
   };
-  set(stored('eventChartHeight', 44));
+  set(stored('eventChartHeight', 60));
   grip.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
     e.preventDefault();
@@ -604,7 +885,7 @@ async function openFromUrl(params) {
       const data = await api(`/api/alert/${alertId}/event`);
       if (data.event) {   // show the events around the alert, then the alert's own event
         $('#timeMode').value = 'around'; $('#atTime').value = toLocalInput(parseTime(data.event.time) || new Date()); $('#atTol').value = '300';
-        showTimeInputs(); syncUrl(); state.applied = readFilters(); history.replaceState(null, '', `${location.pathname}${location.search}`);
+        showTimeInputs(); openTimeBox(false); syncUrl(); state.applied = readFilters(); history.replaceState(null, '', `${location.pathname}${location.search}`);
         state.cursors = [null]; state.page = 0; loadPage(); loadTimeline(); loadMatches();
       }
       EventDetail.open({ items: [{ id: data.alert.event_id, alert_id: alertId }], index: 0, load: () => api(`/api/alert/${alertId}/event`) });
@@ -624,13 +905,29 @@ document.addEventListener('DOMContentLoaded', () => {
   renderColumnsMenu();
   restoreFilters();
   renderTable();
-  $$('input[name="sourceView"]').concat(logPicker ? [$('#logFilter')] : []).forEach((input) => input.addEventListener('change', () => { showSourceInputs(); startOver(); }));
+  (logPicker ? [$('#logFilter')] : []).forEach((input) => input.addEventListener('change', () => { showSourceInputs(); startOver(); }));
   $('#filterForm').addEventListener('submit', (e) => { e.preventDefault(); startOver(); });
   ['typeFilter', 'pageSize', 'atTime', 'atTol', 'fromTime', 'toTime'].forEach((id) => $(`#${id}`).addEventListener('change', startOver));
-  $('#timeMode').addEventListener('change', () => { showTimeInputs(); if (!['around', 'custom'].includes($('#timeMode').value) || $('#atTime').value || $('#fromTime').value) startOver(); });
-  $('#resetFilters').addEventListener('click', () => { $('#filterForm').reset(); writeFilters({}); startOver(); });
+  $('#timeMode').addEventListener('change', () => {
+    chartRange = null;
+    showTimeInputs();
+    const mode = $('#timeMode').value;
+    openTimeBox(mode === 'around' || mode === 'custom');
+    startOver();
+  });
+  $('#timeEdit').addEventListener('click', () => openTimeBox($('#timePop').hidden));
+  $('#timeDone').addEventListener('click', () => { openTimeBox(false); $('#timeEdit').focus(); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.time-wrap')) openTimeBox(false); });
+  $('.time-wrap').addEventListener('keydown', (e) => { if (e.key === 'Escape') openTimeBox(false); });
+  ['atTime', 'fromTime', 'toTime'].forEach((id) => $(`#${id}`).addEventListener('change', showTimeInputs));
+  $('#atTime').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); startOver(); openTimeBox(false); } });
+  Scroller.setup();
+  setupChartDrag();
+  setupChartRange();
+  let width = innerWidth;       // a new width needs a different number of bars
+  addEventListener('resize', debounce(() => { if (innerWidth !== width) { width = innerWidth; loadTimeline(); } }, 300));
+  $('#resetFilters').addEventListener('click', () => { chartRange = null; $('#filterForm').reset(); writeFilters({}); startOver(); });
   $('#refreshEvents').addEventListener('click', startOver);
-  $('#zoomOut').addEventListener('click', () => { $('#timeMode').value = ''; showTimeInputs(); startOver(); });
   $('#olderPage').addEventListener('click', goOlder);
   $('#newerPage').addEventListener('click', goNewer);
   $('#searchInput').addEventListener('input', () => { $('#pendingSearch').hidden = true; markFields(); });

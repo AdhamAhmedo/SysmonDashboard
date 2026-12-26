@@ -385,6 +385,14 @@ function addTypeParams(params, values) {
   return params;
 }
 
+/* Row color strength, 0 to 100. Strong colors get white text so that it stays readable. */
+function applyTint(table, strength) {
+  if (!table) return;
+  const mix = 6 + Math.round(Number(strength ?? 30) * 0.46);      // 6% to 52% of the source color
+  table.style.setProperty('--tint', `${mix}%`);
+  table.classList.toggle('strong-tint', mix >= 18);
+}
+
 function showMonitoring(monitoring) {
   const dot = $('#globalStatusDot');
   const text = $('#globalStatusText');

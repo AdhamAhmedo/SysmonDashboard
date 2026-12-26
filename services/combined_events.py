@@ -79,13 +79,16 @@ def _moment(item):
     return moment.timestamp() if moment else 0.0
 
 
-def _merged(sources, cursor, size, since, until, problems, types=None):
+def _merged(sources, cursor, size, since, until, problems, types=None, heads=None):
     """All sources as one newest-first stream. A log that cannot be read is reported and left out."""
     errors = []
 
     def safe(source):
         try:
-            yield from _stream(source, cursor.get(source), size, since, until, types)
+            for item in _stream(source, cursor.get(source), size, since, until, types):
+                if heads is not None:
+                    heads.setdefault(source, int(item[0]["record_id"]))
+                yield item
         except events.EventLogError as error:
             errors.append(error)
             problems.append(_problem(source, error))
@@ -100,7 +103,8 @@ def search(sources, text=None, since=None, until=None, limit=100, cursor=None, t
     size = events.PAGE_BATCH if matcher else limit + 1
     position = dict(cursor or {})
     matches, problems, scanned, more, capped = [], [], 0, False, False
-    for event, source in _merged(sources, position, size, since, until, problems, types):
+    heads = {}
+    for event, source in _merged(sources, position, size, since, until, problems, types, heads):
         if len(matches) >= limit:
             more = True
             break
@@ -111,6 +115,9 @@ def search(sources, text=None, since=None, until=None, limit=100, cursor=None, t
         position[source] = int(event["record_id"])
         if not matcher or matcher(event):
             matches.append(event)
+    # A log not reached yet keeps its place too, so reading this position again gives the same events.
+    for source, head in heads.items():
+        position.setdefault(source, head + 1)
     return {"events": [events.to_list_item(e, fields) for e in matches], "next_cursor": position if more else None,
             "more": more, "scanned": scanned, "scan_capped": capped, "problems": problems,
             "highlight": highlight}
@@ -131,6 +138,34 @@ def count_matches(sources, text=None, since=None, until=None, cursor=None, types
             done = False
             break
     return {"matched": matched, "done": done, "next_cursor": None if done else position,
+            "problems": problems}
+
+
+def positions(sources, text=None, since=None, until=None, cursor=None, types=None, step=100, want=1, budget=None):
+    """Walk ``want`` matches onward and note the place after every ``step`` of them (to jump to a row).
+
+    One call stops after a short time budget; pass ``next_cursor`` back until ``done``. It only stops
+    on a noted place, so the steps of the next call line up.
+    """
+    matcher, _ = field_filter.build(text)
+    deadline = time.monotonic() + (COUNT_BUDGET if budget is None else budget)
+    position, heads = dict(cursor or {}), {}
+    noted, matched, done, problems = [], 0, True, []
+    for event, source in _merged(sources, position, events.PAGE_BATCH, since, until, problems, types, heads):
+        position[source] = int(event["record_id"])
+        if matcher and not matcher(event):
+            continue
+        matched += 1
+        if matched % step == 0:
+            for name, head in heads.items():
+                position.setdefault(name, head + 1)
+            noted.append(dict(position))
+            if matched < want and time.monotonic() >= deadline:
+                done = False
+                break
+        if matched >= want:
+            break
+    return {"cursors": noted, "matched": matched, "done": done, "next_cursor": None if done else noted[-1],
             "problems": problems}
 
 

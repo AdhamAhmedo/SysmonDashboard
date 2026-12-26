@@ -9,35 +9,48 @@
 <section class="panel timeline-panel" id="timelinePanel">
   <h2 class="sr-only">Activity over time</h2>
   <p class="sr-only" id="timelineNote">Loading…</p>
-  <div class="zoom-info" id="zoomInfo" hidden>
-    <span id="zoomText"></span>
-    <button class="button button-secondary button-small" id="zoomOut" type="button">Show all time</button>
-  </div>
-  <div class="event-timeline" id="eventTimeline" role="group" aria-label="Events over time. Each bar is a button: select one to zoom in."></div>
-  <div class="timeline-axis"><span id="timelineStart"></span><span id="timelineEnd"></span></div>
-  <div class="chart-grip" id="chartGrip" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Chart height" aria-valuemin="24" aria-valuemax="260" aria-valuenow="44" title="Drag to resize the chart"></div>
+  <div class="timeline-body"><div class="day-scale" aria-hidden="true"><span id="timelineMax"></span><span id="timelineHalf"></span><span>0</span></div>
+  <div class="event-timeline" id="eventTimeline" role="group" aria-label="Events over time. Select a bar to zoom in."></div></div>
+  <div class="timeline-axis"><span id="timelineStart"></span>
+    <span class="timeline-range" role="group" aria-label="Chart range">
+      <button type="button" class="range-step" id="rangeBack" title="Earlier" aria-label="Earlier">◀</button>
+      <input type="range" id="rangeZoom" min="0" max="100" value="0" aria-label="Zoom: left shows everything, right the latest hours">
+      <button type="button" class="range-step" id="rangeForward" title="Later" aria-label="Later">▶</button>
+      <output id="rangeText" for="rangeZoom"></output>
+    </span>
+    <span id="timelineEnd"></span></div>
+  <div class="chart-grip" id="chartGrip" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Chart height" aria-valuemin="36" aria-valuemax="260" aria-valuenow="60" title="Drag to resize the chart"></div>
 </section>
 
 <section class="panel event-browser">
   {% set windows_on = sources.windows %}
   <div class="source-bar">
   {% if windows_on %}
-    {% if sources.sysmon %}
-    <fieldset class="source-switch"><legend class="sr-only">Show events from</legend>
-      {% for value, text in [('sysmon', 'Sysmon'), ('windows', 'Windows'), ('both', 'Both')] %}
-      <label><input type="radio" name="sourceView" value="{{ value }}" {% if value == 'both' %}checked{% endif %}><span>{{ text }}</span></label>
-      {% endfor %}
-    </fieldset>
-    {% endif %}
+    <input type="hidden" id="sourceView" value="">
     <div id="logFilterLabel"><div id="logFilter" data-all="All Windows logs" data-label="Windows logs" data-options='{{ sources.logs|tojson }}'></div></div>
   {% endif %}
   <div id="typeFilterBox"><div id="typeFilter" data-all="All event types" data-label="Sysmon event types"></div></div>
     <span class="source-problems" id="sourceProblems" role="status"></span>
     <div class="bar-end">
+      <div class="time-wrap">
       <label class="time-pick is-any" title="Time"><span class="sr-only">Time</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><select class="select-control" id="timeMode">
       <option value="">Any time</option><option value="15">Last 15 minutes</option><option value="60">Last hour</option>
       <option value="1440">Last 24 hours</option><option value="10080">Last 7 days</option>
       <option value="around">Around a moment…</option><option value="custom">Custom range…</option></select></label>
+      <button class="button button-secondary button-small" id="timeEdit" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="timePop" hidden>Edit time</button>
+      <div class="time-pop" id="timePop" hidden>
+    <div class="range-row" id="timeAround" hidden>
+      <label class="range-field"><span>At</span><input class="text-control" id="atTime" type="datetime-local" step="1"></label>
+      <label class="range-field"><span>Within</span><select class="select-control" id="atTol">
+        <option value="0">that second</option><option value="60">± 1 minute</option><option value="300">± 5 minutes</option><option value="3600">± 1 hour</option></select></label>
+    </div>
+    <div class="range-row" id="timeCustom" hidden>
+      <label class="range-field"><span>From</span><input class="text-control" id="fromTime" type="datetime-local" step="1"></label>
+      <label class="range-field"><span>To</span><input class="text-control" id="toTime" type="datetime-local" step="1"></label>
+    </div>
+        <div class="time-pop-foot"><span class="muted" id="timeHint"></span><button class="button button-primary button-small" id="timeDone" type="button">Done</button></div>
+      </div>
+      </div>
       <button class="button button-secondary button-small icon-button chart-toggle" id="chartToggle" type="button" aria-pressed="true" aria-controls="timelinePanel" aria-label="Chart" title="Hide the chart">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M3 20h18"/></svg></button>
       <div class="menu-wrap">
@@ -48,9 +61,9 @@
       <button class="button button-small refresh-button" id="refreshEvents" type="button" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"/></svg></button>
     </div>
   </div>
-  <form class="filter-toolbar" id="filterForm" data-windows="{{ '1' if sources.windows else '' }}" data-sysmon="{{ '1' if sources.sysmon else '' }}" data-color-rows="{{ '1' if sources.color_rows else '' }}" data-sysmon-color="{{ sources.sysmon_color }}" data-windows-color="{{ sources.windows_color }}" role="search" aria-label="Filter events">
+  <form class="filter-toolbar" id="filterForm" data-windows="{{ '1' if sources.windows else '' }}" data-sysmon="{{ '1' if sources.sysmon else '' }}" data-color-rows="{{ '1' if sources.color_rows else '' }}" data-color-marker="{{ '1' if sources.color_marker else '' }}" data-color-strength="{{ sources.color_strength }}" data-sysmon-color="{{ sources.sysmon_color }}" data-windows-color="{{ sources.windows_color }}" role="search" aria-label="Filter events">
     <div class="search-box"><button class="search-go" type="submit" title="Search" aria-label="Search">⌕</button>
-      <input aria-label="Search events" id="searchInput" type="search" placeholder="Search, or filter: DestinationPort == 443" maxlength="500" autocomplete="off" title="Words: all must appear. Filters: id == 1 &amp;&amp; Image contains powershell. Use ==, !=, contains, &gt;, &lt;, and, or, not, brackets. A pasted date and time jumps to that moment."></div>
+      <input aria-label="Search events" id="searchInput" type="search" placeholder="Search, filter (DestinationPort == 443), or go to a row (#5000)" maxlength="500" autocomplete="off" title="#5000 goes to that row. Words: all must appear. Filters: id == 1 &amp;&amp; Image contains powershell. Use ==, !=, contains, &gt;, &lt;, and, or, not, brackets. A pasted date and time jumps to that moment."></div>
     <div class="menu-wrap saved-wrap">
       <button class="button button-secondary button-small icon-button" type="button" id="savedButton" title="Saved searches" aria-label="Saved searches" aria-haspopup="true" aria-expanded="false" aria-controls="savedMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
       <div class="menu-popover saved-menu" id="savedMenu" hidden>
@@ -62,16 +75,6 @@
         </div>
         <div class="saved-list" id="savedList"></div>
       </div>
-    </div>
-    
-    <div class="range-row" id="timeAround" hidden>
-      <label class="range-field"><span>At</span><input class="text-control" id="atTime" type="datetime-local" step="1"></label>
-      <label class="range-field"><span>Within</span><select class="select-control" id="atTol">
-        <option value="0">that second</option><option value="60">± 1 minute</option><option value="300">± 5 minutes</option><option value="3600">± 1 hour</option></select></label>
-    </div>
-    <div class="range-row" id="timeCustom" hidden>
-      <label class="range-field"><span>From</span><input class="text-control" id="fromTime" type="datetime-local" step="1"></label>
-      <label class="range-field"><span>To</span><input class="text-control" id="toTime" type="datetime-local" step="1"></label>
     </div>
   </form>
   <div class="table-wrap event-table-wrap" aria-busy="false" id="tableWrap" tabindex="0" role="region" aria-label="Events table">
@@ -95,9 +98,9 @@
       <button class="button button-small reset-button" id="stopSearch" type="button" hidden>Stop</button>
       <span class="count-wrap"><button class="count-button" id="countButton" type="button" aria-expanded="false" aria-controls="countPanel" aria-describedby="countPop"><span class="result-count" id="resultCount" role="status" aria-live="polite">Loading…</span><span class="count-chevron" aria-hidden="true">▾</span></button><span class="count-pop" id="countPop" role="tooltip"></span></span><span id="matchCount" class="result-count" hidden></span>
     </div>
-    {% if sources.windows %}<span class="source-keys" id="sourceKey" hidden></span>{% endif %}<span id="searchNote" class="hint-inline"></span>
+    {% if sources.windows %}<span class="source-keys" id="sourceKey" role="group" aria-label="Show events from" hidden></span>{% endif %}<span id="searchNote" class="hint-inline"></span>
   </div>
 </section>
 {% include "partials/event_drawer.html" %}
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/event_detail.js') }}"></script><script src="{{ url_for('static', filename='js/events.js') }}"></script><script src="{{ url_for('static', filename='js/saved.js') }}"></script><script src="{{ url_for('static', filename='js/counts.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/event_detail.js') }}"></script><script src="{{ url_for('static', filename='js/events.js') }}"></script><script src="{{ url_for('static', filename='js/scroll.js') }}"></script><script src="{{ url_for('static', filename='js/saved.js') }}"></script><script src="{{ url_for('static', filename='js/counts.js') }}"></script>{% endblock %}

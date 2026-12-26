@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.12.0 - 2026-12-26
+
+Continuous scrolling, a new Events chart and a cleaner look.
+
+### Added
+- **Continuous Scrolling:** An option in **Settings**. You can scroll as far as the log goes; only the rows near the view are kept, so it stays quick.
+- **Go to a Row:** Type **#5000** in the search box. It goes there at once; with search text it has to read up to that row.
+- **Chart Range:** A slider and arrows under the Events chart. Drag across the chart to choose a period.
+- **Color Intensity:** A slider beside the row colors.
+- **Source Squares:** Select the colored squares to show or hide Sysmon or Windows, on **Events** and in the **Overview** chart.
+- **Color Marker:** A new option for the colored mark at the start of each row. It is off.
+
+### Changed
+- **Events Chart:** It counts every event in the log, not only the newest 5,000. It opens on the last 24 hours, scales to the tallest bar, and a few events beside many stay visible.
+- **Time Choice:** Exact times open in a small panel. **Reset** shows all time again.
+- **Row Colors:** Stronger by default.
+- **New Pages:** They start at the top. This can be turned off.
+- **Overview:** The hourly chart has a scale, and each hour with events opens them. Alerts are shown with color instead of borders.
+- **Versions:** The list in **Settings** can be closed.
+- **Page Size:** The control is quieter.
+
+### Fixed
+- Choosing **Around a moment** before entering a time showed an error.
+
 ## 2.11.0 - 2026-12-26
 
 A new Overview that puts open alerts first and fits on one screen.

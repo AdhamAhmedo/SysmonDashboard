@@ -5,6 +5,17 @@
   const call = (name, body) => api(`/api/update/${name}`, { method: 'POST', body: body || {} });
   const size = (bytes) => `${(bytes / 1048576).toFixed(1)} MB`;
 
+  let open = false;
+  function show(on) {
+    open = on;
+    const list = $('#versionsList'), toggle = $('#versionsToggle');
+    if (!list) return;
+    list.hidden = !on;
+    toggle.textContent = on ? 'Hide versions' : 'Show versions';
+    toggle.setAttribute('aria-expanded', String(on));
+    if (!on) $$('details', list).forEach((d) => { d.open = false; });
+  }
+
   async function install(row) {
     const older = row.warnings.join(' ');
     const ok = await confirmAction({ title: `Install ${row.version}?`, message: `${older ? `${older} ` : ''}Your data is not changed by the installation. The dashboard restarts to finish.`, confirmLabel: `Install ${row.version}` });
@@ -35,10 +46,13 @@
   function render(data) {
     clear(box()).append(
       h('p', { class: 'muted' }, data.listed_at ? `List read from GitHub ${relativeTime(data.listed_at)}.` : 'The list from GitHub has not been read yet.'),
-      h('div', { class: 'version-list' }, data.versions.map(line)),
       h('div', { class: 'update-actions' },
-        h('button', { type: 'button', class: 'button button-secondary button-small', id: 'versionsRefresh', onClick: refresh }, 'Read list from GitHub'),
-        data.versions.some((r) => r.stored) ? h('button', { type: 'button', class: 'button button-small reset-button', id: 'versionsDelete', onClick: remove }, 'Delete selected copies') : null));
+        h('button', { type: 'button', class: 'button button-secondary button-small', id: 'versionsToggle', 'aria-controls': 'versionsList', onClick: () => show(!open) }),
+        h('button', { type: 'button', class: 'button button-secondary button-small', id: 'versionsRefresh', onClick: refresh }, 'Read list from GitHub')),
+      h('div', { id: 'versionsList' },
+        h('div', { class: 'version-list' }, data.versions.map(line)),
+        data.versions.some((r) => r.stored) ? h('div', { class: 'update-actions' }, h('button', { type: 'button', class: 'button button-small reset-button', id: 'versionsDelete', onClick: remove }, 'Delete selected copies')) : null));
+    show(open);
   }
 
   async function load() {
@@ -49,9 +63,19 @@
     try {
       const state = await call('check');
       toast(state.notice || state.last_message || 'Checked.');
+      open = true;
       await load();
     } catch (error) { toast(friendly(error), 'error'); }
   }
 
-  document.addEventListener('DOMContentLoaded', () => { if (box()) load(); });
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!box()) return;
+    load();
+    // Where the click started is asked, because reading the list redraws the buttons.
+    document.addEventListener('click', (e) => {
+      if (open && !e.composedPath().some((n) => n.id === 'versions' || n.tagName === 'DIALOG' || n.id === 'toastHost')) show(false);
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open && !$('dialog[open]')) show(false); });
+    addEventListener('hashchange', () => { if (location.hash !== '#versions') show(false); });
+  });
 })();

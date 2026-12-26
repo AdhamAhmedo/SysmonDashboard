@@ -338,7 +338,7 @@ function initNavigation() {
   if (!button || !menu) return;
   const close = (focus) => { menu.hidden = true; button.setAttribute('aria-expanded', 'false'); if (focus) button.focus(); };
   button.addEventListener('click', () => { const open = menu.hidden; menu.hidden = !open; button.setAttribute('aria-expanded', String(open)); if (open) $('a', menu).focus(); });
-  document.addEventListener('click', (event) => { if (!menu.hidden && !menu.contains(event.target) && event.target !== button) close(false); });
+  document.addEventListener('click', (event) => { if (!menu.hidden && !menu.contains(event.target) && !button.contains(event.target)) close(false); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { if (!menu.hidden) close(true); if (links) { links.classList.remove('open'); } } });
 }
 
@@ -385,23 +385,20 @@ function addTypeParams(params, values) {
   return params;
 }
 
-async function refreshGlobalStatus() {
+function showMonitoring(monitoring) {
   const dot = $('#globalStatusDot');
   const text = $('#globalStatusText');
   if (!dot || !text) return;
+  dot.className = `status-dot ${monitoring.level === 'warning' ? '' : monitoring.level}`;
+  if (text.textContent !== monitoring.label) text.textContent = monitoring.label;
+  $('#globalStatus').title = monitoring.detail;
+}
+
+async function refreshGlobalStatus() {
   try {
-    const status = await api('/api/settings/sysmon-status');
-    const states = {
-      running: ['online', 'Sysmon running'], stopped: ['offline', 'Sysmon stopped'],
-      not_installed: ['offline', 'Sysmon not installed'], unsupported: ['', 'Windows required'],
-    };
-    // With Sysmon turned off, the light only says that the dashboard itself works.
-    const [cls, label] = status.in_use === false ? ['online', 'Dashboard running'] : (states[status.state] || ['', 'Status unknown']);
-    dot.className = `status-dot ${cls}`;
-    text.textContent = label;
+    showMonitoring((await api('/api/settings/sysmon-status')).monitoring);
   } catch (error) {
-    dot.className = 'status-dot offline';
-    text.textContent = 'Dashboard offline';
+    showMonitoring({ level: 'offline', label: 'Dashboard offline', detail: 'The dashboard does not answer.' });
   }
 }
 

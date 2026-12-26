@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.10.0">
-  <img alt="Version 2.10.0" src="https://img.shields.io/badge/version-2.10.0-2f75e8"></a>
+  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.11.0">
+  <img alt="Version 2.11.0" src="https://img.shields.io/badge/version-2.11.0-2f75e8"></a>
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
   <a href="https://github.com/AdhamAhmedo/SysmonDashboard/blob/main/LICENSE">
@@ -119,7 +119,7 @@ py -3 -m venv .venv
 .venv\Scripts\python app.py
 ```
 
-You can check it worked: on the **Overview** page, the Sysmon panel shows *Administrator rights: Yes*.
+You can check it worked: on the **Overview** page, **Monitoring** shows *Sysmon: Running*.
 
 If you only want to look at the Configuration page, no special rights are needed. As an alternative to running as administrator for reading events, you can add your account to the **Event Log Readers** group and sign in again. Changing Sysmon's configuration always needs administrator rights.
 
@@ -158,7 +158,7 @@ The dashboard downloads the release from GitHub (HTTPS only), checks its SHA256 
 
 <br>
 
-The pages are in the bar at the top. The **⋯ menu** (top right) opens **Settings** and **Help**. Settings has General, Logs, Help and About.
+The pages are in the bar at the top. The **gear menu** (top right) opens **Settings**, **Help** and **About**. Settings has General, Logs, Help and About.
 
 Words used in the dashboard:
 
@@ -173,7 +173,7 @@ Words used in the dashboard:
 
 ### Overview
 
-Sysmon status, number of events in the log, alerts that need review, the background monitor, activity by type and the latest events. Click an event or an alert to open it.
+Open alerts by severity come first. Below them: what is being read, events in total and in the last 24 hours, the alert monitor, events per hour, the latest activity and the recent open alerts. Click a number, an event or an alert to open it. On a desktop screen everything fits without scrolling.
 
 ### Events
 
@@ -227,12 +227,12 @@ CSV or JSON, with a time range and event type if wanted. By default only time, e
 
 <br>
 
-Off by default. Open **⋯ → Settings → Logs** and turn on **Windows logs**.
+Off by default. Open **gear → Settings → Logs** and turn on **Windows logs**.
 
 * The default logs are Security, System, Application, PowerShell and Windows Defender. Only important events are read from them, such as logons, new accounts, new services, cleared logs, PowerShell scripts and threat detections.
 * **Add logs** lets you search, select several and review them. You can also remove several at once. An added log shows all its events.
 * Each log is test-read before it is added. A log that cannot be read is not added, and the reason is shown.
-* **Overview** and **Export** have the same choice of sources.
+* **Export** has the same choice of sources. **Overview** shows every source that is turned on.
 * You can choose several Windows logs and several Sysmon event types at once.
 * On the **Events** page, choose **Sysmon**, **Windows** or **Both**, and filter by log.
 * The search box also takes field filters, like Wireshark: `DestinationPort == 443`, `ip == 10.0.0.5 and process contains chrome`, `not user contains SYSTEM`. In the event details, **=** and **≠** beside a field add it to the filter.
@@ -324,7 +324,7 @@ The Sysmon element and field knowledge is in `services/sysmon_schema.py`. If a n
 * **Windows behaviour was developed against a simulated event log.** Real systems can differ. If something behaves differently on your computer, please open an issue and include the message shown.
 * The Rule Builder's field and condition lists follow Sysmon's public documentation (Sysmon 15.x era) and may lag behind newer versions. Sysmon always has the last word. **Show what this Sysmon supports** compares the two.
 * Searching a multi-million-event log for rare text reads every event, so it can take minutes (there is a progress bar and a Stop button).
-* Overview statistics use the latest 5,000 events. The timeline shows the newest 5,000 events of the chosen period.
+* The timeline shows the newest 5,000 events of the chosen period.
 * The dashboard cannot stop Windows from overwriting the oldest events in the Sysmon log. It keeps copies of alerted events instead.
 * The alert monitor runs only while the dashboard is running. It is not a Windows service.
 * Windows localises some tool output. Detection uses numeric codes where possible, but non-English systems are less tested.

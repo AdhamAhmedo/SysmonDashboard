@@ -48,3 +48,18 @@
   .update-wrap { position: static; }
   .update-panel { right: 12px; left: 12px; width: auto; max-width: none; top: 44px; position: fixed; }
 }
+
+/* Gear menu (header) */
+.gear-button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 8px; color: #cfe0f4; background: transparent; cursor: pointer; }
+.gear-button:hover, .gear-button[aria-expanded="true"] { border-color: var(--border); background: #17294a; }
+.gear-button svg, .app-menu svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.gear-button svg { width: 19px; height: 19px; transition: transform .3s ease; }
+.gear-button[aria-expanded="true"] svg { transform: rotate(90deg); }
+.app-menu svg { width: 17px; height: 17px; flex: none; color: #8fb4e8; }
+@media (max-width: 1100px) { .update-badge-versions { display: none; } }
+.version-step { display: flex; align-items: center; gap: 14px; margin: 10px 0 6px; }
+.version-step div { flex: 1; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.version-step small { display: block; color: var(--muted); font-size: 12px; }
+.version-step strong { font-size: 19px; font-variant-numeric: tabular-nums; }
+.version-step .is-new { border-color: rgba(55,201,145,.55); background: rgba(55,201,145,.1); color: #8fe0bd; }
+.update-panel h3 { margin: 12px 0 0; font-size: 13px; }

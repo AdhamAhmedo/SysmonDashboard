@@ -396,6 +396,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     S.rules = rules.rules; S.operators = rules.operators; S.schemaEvents = schema.events; S.templates = templates.templates; S.categories = templates.categories;
     $('#keepCopy').checked = settings.keep_event_copy;
   } catch (error) { toast(friendly(error), 'error'); }
+  const asked = new URLSearchParams(location.search);     // links from the Overview
+  for (const [name, select] of [['severity', '#severityFilter'], ['status', '#statusFilter']]) {
+    if ($$(`${select} option`).some((o) => o.value === asked.get(name))) $(select).value = asked.get(name);
+  }
   renderRules();
   loadLibrary();
   loadHistory();

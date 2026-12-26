@@ -1,10 +1,13 @@
 from flask import Blueprint, jsonify, redirect, render_template, request, url_for
 
 from routes.common import api
-from services import alert_service, combined_events, config_service, event_service, log_sources, sysmon_service
+from services import (alert_service, combined_events, day_activity, event_counts, event_service, log_sources,
+                      monitoring, sysmon_service)
 from services.alert_monitor import monitor
 
 dashboard_bp = Blueprint("dashboard", __name__)
+
+RECENT_EVENTS = 40     # the page shows as many as fit on the screen
 
 
 @dashboard_bp.route("/")
@@ -30,31 +33,22 @@ def health():
 @dashboard_bp.route("/api/dashboard/overview")
 @api
 def overview():
-    payload = {
-        "success": True,
-        "sysmon": sysmon_service.get_sysmon_status(),
-        "alerts": alert_service.alert_overview(),
-        "monitor": monitor.status(),
-        "applied": config_service.applied_state(),
-        "events_error": None, "summary": None, "recent_events": [], "log": None,
-    }
+    sysmon = sysmon_service.get_sysmon_status()
     sources = combined_events.choose(request.args.get("view"))
-    payload["mixed"] = sources != [combined_events.SYSMON]
-    payload["sysmon_shown"] = combined_events.SYSMON in sources
-    payload["windows"] = combined_events.windows_overview(sources) if set(sources) - {combined_events.SYSMON} else None
+    mixed = sources != [combined_events.SYSMON]
+    payload = {
+        "success": True, "sysmon": sysmon, "monitoring": monitoring.status(sysmon),
+        "alerts": alert_service.alert_overview(), "monitor": monitor.status(),
+        "mixed": mixed, "sysmon_shown": combined_events.SYSMON in sources,
+        "events_error": None, "recent_events": [], "problems": [],
+        "totals": event_counts.counts(sources), "day": day_activity.counts(sources),
+    }
     try:
-        if payload["mixed"]:
-            payload["summary"] = combined_events.summary(sources)
-            latest = combined_events.search(sources, limit=8)
+        if mixed:
+            latest = combined_events.search(sources, limit=RECENT_EVENTS)
             payload["recent_events"], payload["problems"] = latest["events"], latest["problems"]
-            try:                # the "Events in the log" card counts the Sysmon log only
-                payload["log"] = event_service.get_log_info()
-            except event_service.EventLogError:
-                pass
         else:
-            payload["summary"] = event_service.get_summary()
-            payload["recent_events"] = event_service.search_events(limit=8)["events"]
-            payload["log"] = event_service.get_log_info()
+            payload["recent_events"] = event_service.search_events(limit=RECENT_EVENTS)["events"]
     except event_service.EventLogError as error:
         payload["events_error"] = {"message": str(error), "kind": error.kind}
     return jsonify(payload)

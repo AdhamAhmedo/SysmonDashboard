@@ -29,6 +29,7 @@ MAX_HISTORY = 5000          # alerts kept in the live list; older ones move to t
 MAX_LIBRARY = 1000
 SEVERITIES = ("low", "medium", "high", "critical")
 STATUSES = ("new", "reviewing", "resolved", "ignored")
+OPEN_STATUSES = ("new", "reviewing")
 SOURCES = ("sysmon", "windows", "both")
 MAX_HITS = 5000             # matches remembered per counting rule
 DEFAULT_SETTINGS = {"keep_event_copy": True}
@@ -594,7 +595,9 @@ def get_alert_history(limit=100, severity=None, status=None, archived=False):
     history = history if isinstance(history, list) else []
     if severity in SEVERITIES:
         history = [a for a in history if a.get("severity") == severity]
-    if status in STATUSES:
+    if status == "open":
+        history = [a for a in history if a.get("status", "new") in OPEN_STATUSES]
+    elif status in STATUSES:
         history = [a for a in history if a.get("status", "new") == status]
     return [_public(a) for a in history[: max(1, min(int(limit), MAX_HISTORY))]]
 
@@ -609,9 +612,12 @@ def alert_overview():
         if alert.get("severity") in counts:
             counts[alert["severity"]] += 1
         by_status[alert.get("status", "new") if alert.get("status", "new") in by_status else "new"] += 1
+    open_alerts = [a for a in history if a.get("status", "new") in OPEN_STATUSES]
+    open_counts = {level: sum(1 for a in open_alerts if a.get("severity") == level) for level in SEVERITIES}
     rules = load_rules()
     return {"total": len(history), "by_severity": counts, "by_status": by_status,
-            "recent": [_public(a) for a in history[:5]],
+            "open": len(open_alerts), "open_by_severity": open_counts,
+            "recent": [_public(a) for a in open_alerts[:12]],
             "rules_total": len(rules), "rules_enabled": sum(1 for r in rules if r["enabled"])}
 
 

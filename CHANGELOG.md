@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.11.0 - 2026-12-26
+
+A new Overview that puts open alerts first and fits on one screen.
+
+### Added
+- **Open Alerts:** A large band at the top of **Overview** counts alerts that are new or in review, by severity. Select a number to see them.
+- **Events per Hour:** A chart of the last 24 hours.
+- **About:** It is in the new gear menu.
+
+### Changed
+- **One Screen:** Overview needs no scrolling on a desktop screen.
+- **Gear Menu:** It replaces the three dots at the top right.
+- **Status Text:** It says what is being read, such as **Monitoring: Sysmon + Windows**.
+- **Update Notice:** It shows the installed version and the new one, and what changes.
+- **Recent Alerts:** Only open alerts are listed.
+- **Sources:** Overview shows every source that is turned on. It no longer has its own switch.
+
+### Removed
+- **Overview:** The title, the Sysmon panel, the activity bars, the Windows logs table and the administrator notice.
+
 ## 2.10.0 - 2026-12-26
 
 Choose your version.

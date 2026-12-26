@@ -38,6 +38,18 @@
     return url ? h('a', { class: 'button button-secondary', href: url, target: '_blank', rel: 'noopener noreferrer' }, 'Release page') : null;
   }
 
+  function versionStep(from, to) {
+    return h('div', { class: 'version-step' },
+      h('div', null, h('small', null, 'Installed'), h('strong', null, from)),
+      h('span', { 'aria-hidden': 'true' }, '→'),
+      h('div', { class: 'is-new' }, h('small', null, 'New'), h('strong', null, to)));
+  }
+
+  function publishedDate(value) {
+    const date = parseTime(value);
+    return date ? date.toLocaleDateString([], { dateStyle: 'medium' }) : value;
+  }
+
   function panelContent() {
     const s = state;
     const out = [];
@@ -56,9 +68,12 @@
     } else if (s.available) {
       const a = s.available;
       out.push(h('h2', null, `Version ${a.version} is available`));
-      out.push(h('p', { class: 'muted' }, `Installed: ${s.current_version}${a.published_at ? ` · Published ${a.published_at}` : ''}`));
+      out.push(versionStep(s.current_version, a.version));
+      if (a.published_at) out.push(h('p', { class: 'muted' }, `Published ${publishedDate(a.published_at)}`));
       if (install.error) out.push(h('p', { class: 'notice notice-error', role: 'alert' }, install.error));
+      out.push(h('h3', null, 'What changes'));
       out.push(h('pre', { class: 'update-notes', tabindex: '0', 'aria-label': 'Release notes' }, a.notes || 'No release notes.'));
+      out.push(h('p', { class: 'hint-text' }, 'Alerts, rules and settings are kept. A restart finishes the update.'));
       out.push(h('div', { class: 'update-actions' },
         h('button', { class: 'button button-primary', id: 'updateInstall', type: 'button', onClick: () => installNow(a.version) }, 'Download and install'),
         releaseLink(a.page_url)));
@@ -74,7 +89,9 @@
     const show = !!(s.available || s.pending || (s.install && s.install.running));
     badge.hidden = !show;
     if (show) {
-      badge.textContent = s.pending ? 'Restart to finish' : (s.install && s.install.running ? 'Installing…' : `Update ${s.available.version}`);
+      if (s.pending) badge.textContent = 'Restart to finish';
+      else if (s.install && s.install.running) badge.textContent = 'Installing…';
+      else badge.replaceChildren('Update', h('span', { class: 'update-badge-versions' }, ` ${s.current_version} → ${s.available.version}`));
     }
     if (!panel.hidden) clear(panel).append(...panelContent());
     renderBox();
@@ -177,7 +194,7 @@
 
   document.addEventListener('update-started', () => { openPanel(true); refresh(); });
   badge.addEventListener('click', () => openPanel(panel.hidden));
-  document.addEventListener('click', (event) => { if (!panel.hidden && !panel.contains(event.target) && !badge.contains(event.target) && !event.target.closest('dialog, #updateOpen')) openPanel(false); });
+  document.addEventListener('click', (event) => { if (!panel.hidden && !panel.contains(event.target) && !event.composedPath().includes(badge) && !event.target.closest('dialog, #updateOpen')) openPanel(false); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !panel.hidden && !document.querySelector('dialog[open]')) { openPanel(false); badge.focus(); } });
   refresh();
 })();

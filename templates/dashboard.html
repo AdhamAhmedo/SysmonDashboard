@@ -1,72 +1,54 @@
 {% extends "base.html" %}
 {% block title %}Overview · {{ app_name }}{% endblock %}
+{% block body_class %}overview-page{% endblock %}
 {% block content %}
-<section class="page-heading">
-  <div><h1>Overview</h1></div>
-  <div class="heading-actions">
-    {% if sources.windows and sources.sysmon %}
-    <fieldset class="source-switch"><legend class="sr-only">Show events from</legend>
-      {% for value, text in [('sysmon', 'Sysmon'), ('windows', 'Windows'), ('both', 'Both')] %}
-      <label><input type="radio" name="overviewView" value="{{ value }}" {% if value == 'both' %}checked{% endif %}><span>{{ text }}</span></label>
-      {% endfor %}
-    </fieldset>
-    {% endif %}
-    <span class="live-indicator" id="refreshState" role="status">Loading…</span>
+<h1 class="sr-only">Overview</h1>
+<div id="problemHost" data-windows="{{ '1' if sources.windows else '' }}" data-color-rows="{{ '1' if sources.color_rows else '' }}" data-sysmon-color="{{ sources.sysmon_color }}" data-windows-color="{{ sources.windows_color }}"></div>
+<p class="source-problems" id="sourceProblems" role="status"></p>
+
+<section class="alert-band" id="alertBand" aria-label="Open alerts">
+  <a class="alert-total" href="/alerts?status=open">
+    <strong id="statAlerts">—</strong>
+    <span><span class="alert-title">Open alerts</span><span class="alert-note" id="statAlertsFoot">Loading…</span></span>
+  </a>
+  <div class="alert-levels">
+    {% for level in ['critical', 'high', 'medium', 'low'] %}
+    <a class="alert-level {{ level }} is-zero" href="/alerts?status=open&severity={{ level }}"><strong id="level-{{ level }}">—</strong><span>{{ level|capitalize }}</span></a>
+    {% endfor %}
+  </div>
+  <div class="band-actions">
+    <span class="live-indicator" id="refreshState">Loading…</span>
     <button class="button button-small refresh-button" id="refreshButton" type="button" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"/></svg></button>
   </div>
 </section>
 
-<div id="problemHost" data-windows="{{ '1' if sources.windows else '' }}" data-sysmon="{{ '1' if sources.sysmon else '' }}" data-color-rows="{{ '1' if sources.color_rows else '' }}" data-sysmon-color="{{ sources.sysmon_color }}" data-windows-color="{{ sources.windows_color }}"></div>
-<p class="source-problems" id="sourceProblems" role="status"></p>
-
-<section class="stat-grid" aria-label="Summary">
-  <article class="stat-card" data-for="sysmon"><div class="stat-top"><span>Sysmon</span><span class="stat-symbol blue" aria-hidden="true">◉</span></div><div class="stat-value" id="statSysmon">—</div><div class="stat-foot" id="statSysmonFoot">&nbsp;</div></article>
-  <article class="stat-card" data-for="sysmon"><div class="stat-top"><span>{{ 'Events in the Sysmon log' if sources.windows else 'Events in the log' }}</span><span class="stat-symbol cyan" aria-hidden="true">≋</span></div><div class="stat-value" id="statLog">—</div><div class="stat-foot" id="statLogFoot">&nbsp;</div></article>
-  {% if sources.windows %}
-  <article class="stat-card" data-for="windows" hidden><div class="stat-top"><span>Windows logs</span><span class="stat-symbol violet" aria-hidden="true">▤</span></div><div class="stat-value" id="statWinLogs">—</div><div class="stat-foot" id="statWinLogsFoot">&nbsp;</div></article>
-  <article class="stat-card" data-for="windows" hidden><div class="stat-top"><span>Windows events</span><span class="stat-symbol cyan" aria-hidden="true">≋</span></div><div class="stat-value" id="statWinDay">—</div><div class="stat-foot">In the last 24 hours</div></article>
-  {% endif %}
-  <article class="stat-card"><div class="stat-top"><span>Alerts</span><span class="stat-symbol violet" aria-hidden="true">◎</span></div><div class="stat-value" id="statAlerts">—</div><div class="stat-foot" id="statAlertsFoot">&nbsp;</div></article>
-  <article class="stat-card"><div class="stat-top"><span>Background monitor</span><span class="stat-symbol" aria-hidden="true">⟳</span></div><div class="stat-value" id="statMonitor">—</div><div class="stat-foot" id="statMonitorFoot">&nbsp;</div></article>
+<section class="status-row" aria-label="Summary">
+  <article class="stat-card"><div class="stat-top"><span>Monitoring</span></div><ul class="system-list" id="systemList"><li>Checking…</li></ul></article>
+  <article class="stat-card"><div class="stat-top"><span>Events in total</span></div><div class="stat-value" id="statLog">—</div><div class="stat-foot" id="statLogFoot">&nbsp;</div></article>
+  <article class="stat-card"><div class="stat-top"><span>Events, last 24 hours</span></div><div class="stat-value" id="statDay">—</div><div class="stat-foot" id="statDayFoot">&nbsp;</div></article>
+  <article class="stat-card"><div class="stat-top"><span>Alert monitor</span></div><div class="stat-value" id="statMonitor">—</div><div class="stat-foot" id="statMonitorFoot">&nbsp;</div></article>
 </section>
 
-<section class="dashboard-grid">
-  <article class="panel chart-panel">
-    <div class="panel-heading"><div><h2 id="activityTitle">Activity by type</h2><p class="muted" id="activityNote"></p></div><span class="panel-tag" id="activityTag"></span></div>
-    <div class="distribution-list" id="activityBars"></div>
-  </article>
-  <article class="panel sysmon-panel" data-for="sysmon">
-    <div class="panel-heading"><div><h2>Sysmon</h2></div></div>
-    <div class="service-state"><span class="service-orb" id="serviceOrb" aria-hidden="true">◉</span><div><strong id="serviceTitle">Checking…</strong><small id="serviceText"></small></div></div>
-    <div class="service-details" id="serviceDetails"></div>
-    <a class="text-link" href="/settings">Open Configuration <span aria-hidden="true">→</span></a>
-  </article>
-  {% if sources.windows %}
-  <article class="panel windows-panel" data-for="windows" hidden>
-    <div class="panel-heading"><div><h2>Windows logs</h2></div><a class="text-link" href="/preferences#logs">Choose logs <span aria-hidden="true">→</span></a></div>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Windows logs">
-      <table><caption class="sr-only">Windows logs</caption>
-        <thead><tr><th scope="col">LOG</th><th scope="col">LAST 24 HOURS</th><th scope="col">LATEST EVENT</th></tr></thead>
-        <tbody id="windowsLogs"></tbody>
-      </table>
-    </div>
-  </article>
-  {% endif %}
-</section>
-
-<section class="dashboard-grid">
-  <article class="panel table-panel">
-    <div class="panel-heading"><div><h2>Latest activity</h2></div><a class="text-link" href="/events">All events <span aria-hidden="true">→</span></a></div>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Latest events">
-      <table><caption class="sr-only">Latest events</caption>
-        <thead><tr><th scope="col">TIME</th>{% if sources.windows %}<th scope="col">SOURCE</th>{% endif %}<th scope="col">TYPE</th><th scope="col">WHAT HAPPENED</th></tr></thead>
-        <tbody id="recentEvents"><tr><td colspan="{{ 4 if sources.windows else 3 }}" class="empty-cell">Loading…</td></tr></tbody>
-      </table>
-    </div>
-  </article>
-  <article class="panel">
-    <div class="panel-heading"><div><h2>Recent alerts</h2></div><a class="text-link" href="/alerts">All alerts <span aria-hidden="true">→</span></a></div>
-    <div class="dashboard-alert-list" id="recentAlerts"><div class="empty-state">Loading…</div></div>
+<section class="overview-grid">
+  <div class="overview-main">
+    <article class="panel day-panel">
+      <div class="panel-heading"><h2>Events per hour</h2><span class="day-legend" id="dayLegend"></span></div>
+      <div class="day-chart" id="dayChart" role="img" aria-label="Events per hour in the last 24 hours"></div>
+      <div class="day-axis" aria-hidden="true"><span id="dayStart"></span><span id="dayMiddle"></span><span>Now</span></div>
+    </article>
+    <article class="panel latest-panel">
+      <div class="panel-heading"><h2>Latest activity</h2><a class="text-link" href="/events">All events <span aria-hidden="true">→</span></a></div>
+      <div class="fit-list table-wrap" tabindex="0" role="region" aria-label="Latest events">
+        <table class="latest-table"><caption class="sr-only">Latest events</caption>
+          <thead><tr><th scope="col">TIME</th>{% if sources.windows %}<th scope="col">SOURCE</th>{% endif %}<th scope="col">TYPE</th><th scope="col">WHAT HAPPENED</th></tr></thead>
+          <tbody id="recentEvents"><tr><td colspan="{{ 4 if sources.windows else 3 }}" class="empty-cell">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </article>
+  </div>
+  <article class="panel alerts-panel">
+    <div class="panel-heading"><h2>Recent alerts</h2><a class="text-link" href="/alerts">All alerts <span aria-hidden="true">→</span></a></div>
+    <div class="fit-list dashboard-alert-list" id="recentAlerts"><div class="empty-state">Loading…</div></div>
   </article>
 </section>
 {% endblock %}

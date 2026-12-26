@@ -20,8 +20,10 @@
       </ul></section>
     <section id="dashboard" class="panel help-section"><h2>Overview</h2>
       <ul>
-        <li>Sysmon status, number of events in the log, alerts that need review, and the state of the background monitor.</li>
-        <li>“Activity by type” and “Latest activity” use the newest 5,000 events and say so.</li>
+        <li><strong>Open alerts</strong> are alerts that are new or in review. Select a number to see them.</li>
+        <li><strong>Monitoring</strong> lists the sources that are turned on and whether they can be read. The same is shown at the top of every page.</li>
+        <li><strong>Events in total</strong> counts the events the dashboard can read now. A large log is counted in steps.</li>
+        <li><strong>Alert monitor</strong> checks new events against your rules while the dashboard runs.</li>
         <li>A banner appears if something needs attention (Sysmon missing, no permission to read the log).</li>
       </ul></section>
     <section id="events" class="panel help-section"><h2>Events</h2>
@@ -66,8 +68,8 @@
     <section id="preferences" class="panel help-section"><h2>Settings</h2>
       <ul>
         <li>The <strong>Settings</strong> page holds the options of the dashboard itself. The Sysmon XML file is edited in <strong>Configuration</strong>.</li>
-        <li>Settings has four parts: <strong>General</strong> (updates), <strong>Logs</strong>, <strong>Help</strong> and <strong>About</strong>. Open it from the <strong>⋯</strong> menu.</li>
-        <li><strong>Logs:</strong> turn Sysmon and Windows logs on or off, and choose the logs. The Security log needs administrator rights. Overview, Events and Export let you choose the source. In the lists of logs and event types you can tick several. Alerts use Sysmon only.</li>
+        <li>Settings has four parts: <strong>General</strong> (updates), <strong>Logs</strong>, <strong>Help</strong> and <strong>About</strong>. Open it from the gear menu at the top right.</li>
+        <li><strong>Logs:</strong> turn Sysmon and Windows logs on or off, and choose the logs. The Security log needs administrator rights. Events and Export let you choose the source. In the lists of logs and event types you can tick several. Alerts use Sysmon only.</li>
         <li><strong>Filters:</strong> the search box on <strong>Events</strong> also takes field filters, for example <code>DestinationPort == 443</code> or <code>(id == 1 or id == 3) and Image contains powershell</code>. Use <code>==</code>, <code>!=</code>, <code>contains</code>, <code>startswith</code>, <code>endswith</code>, <code>&gt;</code>, <code>&lt;</code>, <code>and</code>, <code>or</code>, <code>not</code> and brackets. Short names: id, process, user, computer, log, ip, port. Put quotes around values with spaces. In the event details, <strong>=</strong> and <strong>≠</strong> beside a field add it to the filter.</li>
         <li><strong>Totals:</strong> on <strong>Events</strong>, the count reads as shown / total. Point to it for the Sysmon and Windows totals. Select it for totals by event type. Totals follow the chosen logs, not the search, time or event type.</li>
         <li><strong>Updates:</strong> the update check is off by default. Turn it on in <strong>Settings</strong>. When it is on, the dashboard asks GitHub for the newest release each time it starts, once a day while it is running, and when you press <strong>Check now</strong>. GitHub can see your IP address. Nothing about your events, rules or computer is sent.</li>

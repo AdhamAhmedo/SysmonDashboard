@@ -6,7 +6,6 @@ A source is ``"sysmon"`` or the name of a Windows log.
 import heapq
 import time
 from collections import Counter
-from datetime import datetime, timedelta, timezone
 
 from services import event_service as events
 from services import field_filter
@@ -16,7 +15,6 @@ from utils.timeparse import parse_time
 from utils.validators import InputError
 
 SYSMON = "sysmon"
-DAY_CAP = 1000
 
 
 def choose(view=None, log=None):
@@ -186,26 +184,3 @@ def get_event(record_id, log):
     """One Windows event with all its details. Only logs that are turned on can be read."""
     choose(log=log)
     return _convert(events.get_event(record_id, channel=log), log)
-
-
-def windows_overview(sources):
-    """For the Overview: each chosen Windows log, its events in the last day, its newest event."""
-    logs = [source for source in sources if source != SYSMON]
-
-    def compute():
-        since = datetime.now(timezone.utc) - timedelta(days=1)
-        rows = []
-        for channel in logs:
-            row = {"name": channel, "label": log_sources.label(channel), "day": 0, "latest": None, "problem": ""}
-            ids = log_sources.important_ids(channel)
-            try:
-                newest = events.query_range(ids=ids, count=1, channel=channel)
-                row["latest"] = newest[0]["time"] if newest else None
-                day = events.query_range(ids=ids, count=DAY_CAP, time_from=since, channel=channel)
-                row["day"] = sum(1 for event in day if not events._outside(event, since, None)[1])
-            except events.EventLogError as error:
-                row["problem"] = _problem(channel, error).split(": ", 1)[1]
-            rows.append(row)
-        return {"logs": rows, "day_cap": DAY_CAP}
-
-    return cached(("windows-overview", tuple(logs)), events.SUMMARY_TTL, compute)

@@ -1,201 +1,179 @@
 'use strict';
 
-const CATEGORY_ORDER = ['process', 'network', 'file', 'registry', 'system', 'other'];
+const FIT = window.matchMedia('(min-width: 961px) and (min-height: 561px)');     // the same rule as in the CSS
+const SHORT_LIST = 8;       // rows on small screens, where the page scrolls
 let loading = false;
-let again = false;     // the view changed while a load was running
+let soon = null;
+let last = null;
 
 function sourceData() { return $('#problemHost').dataset; }
-function currentView() {
-  if (!sourceData().windows) return 'sysmon';
-  if (!sourceData().sysmon) return 'windows';
-  return $('input[name="overviewView"]:checked').value;
-}
 
-function setupGuide(sysmon, eventsError) {
-  const host = $('#problemHost');
-  clear(host);
+function setupGuide(data) {
+  const host = clear($('#problemHost'));
+  const { sysmon, events_error: eventsError } = data;
   const kind = eventsError ? eventsError.kind : null;
-  if (currentView() === 'windows' && !eventsError) return;     // Sysmon advice does not concern Windows logs
+  if (!data.sysmon_shown && !eventsError) return;     // Sysmon advice does not concern Windows logs
   if (!sysmon.platform_supported) {
     host.append(h('div', { class: 'notice notice-warning', role: 'note' },
       h('strong', null, 'This computer is not running Windows. '),
       'Sysmon only runs on Windows, so there are no events to show here. You can still explore the Configuration page.'));
-    return;
-  }
-  if (sysmon.state === 'not_installed' || kind === 'not_found') {
+  } else if (sysmon.state === 'not_installed' || kind === 'not_found') {
     host.append(h('div', { class: 'notice notice-info', role: 'note' },
       h('strong', null, 'Sysmon is not installed yet. '), 'Install it to start recording events: ',
       h('a', { class: 'text-link', href: '/settings#setup' }, 'follow the setup guide'), '.'));
-    return;
-  }
-  if (kind === 'access_denied' && currentView() === 'sysmon') {
+  } else if (kind === 'access_denied' && !data.mixed) {
     host.append(h('div', { class: 'notice notice-warning', role: 'alert' },
       h('strong', null, 'Windows is blocking access to the Sysmon log. '), eventErrorHelp('access_denied')));
-    return;
-  }
-  if (eventsError) {
+  } else if (eventsError) {
     host.append(h('div', { class: 'notice notice-error', role: 'alert' }, eventsError.message, ' ', eventErrorHelp(kind)));
-    return;
   }
-  if (sysmon.admin === false) {
-    host.append(h('div', { class: 'notice notice-info', role: 'note' },
-      'The dashboard is not running as administrator. Reading events works, but applying a configuration to Sysmon needs administrator rights.'));
-  }
+}
+
+function renderAlertBand(alerts) {
+  const open = alerts.open;
+  const levels = alerts.open_by_severity;
+  const urgent = levels.critical + levels.high;
+  $('#alertBand').className = `alert-band ${urgent ? 'is-urgent' : (open ? 'is-attention' : 'is-clear')}`;
+  $('#statAlerts').textContent = formatNumber(open);
+  $('#statAlertsFoot').textContent = open
+    ? (urgent ? `${formatNumber(urgent)} critical or high` : 'No critical or high alerts')
+    : (alerts.rules_enabled ? 'Nothing to review' : 'No rules are turned on');
+  Object.entries(levels).forEach(([level, count]) => {
+    const value = $(`#level-${level}`);
+    value.textContent = formatNumber(count);
+    value.parentNode.classList.toggle('is-zero', !count);
+  });
+}
+
+function sourceName(key) {
+  if (key === 'sysmon') return 'Sysmon';
+  return 'Windows';
+}
+
+/* "Sysmon 400 · Windows 120" */
+function split(pairs) {
+  const sums = {};
+  pairs.forEach(([key, count]) => { sums[sourceName(key)] = (sums[sourceName(key)] || 0) + count; });
+  return Object.keys(sums).sort().map((name) => `${name} ${formatNumber(sums[name])}`).join(' · ');     // Sysmon first
 }
 
 function renderStats(data) {
-  const { sysmon, alerts, monitor, summary, log } = data;
-  const labels = { running: 'Running', stopped: 'Stopped', not_installed: 'Not installed', unsupported: 'Unavailable' };
-  $('#statSysmon').textContent = labels[sysmon.state] || 'Unknown';
-  $('#statSysmonFoot').textContent = sysmon.service_name ? `Service: ${sysmon.service_name}` : 'No Sysmon service found';
-  $('#statLog').textContent = log && log.records !== null ? formatNumber(log.records) : (summary ? '≥ ' + formatNumber(summary.sample_size) : '—');
-  $('#statLogFoot').textContent = log && log.size_bytes ? `Log file size ${formatBytes(log.size_bytes)}` : 'Total records in the log';
-  $('#statAlerts').textContent = formatNumber(alerts.total);
-  const sev = alerts.by_severity;
-  $('#statAlertsFoot').textContent = alerts.total ? `${alerts.by_status.new} new · ${sev.critical} critical · ${sev.high} high` : `${alerts.rules_enabled} of ${alerts.rules_total} rules turned on`;
+  const { totals, day, monitor, monitoring } = data;
+  showMonitoring(monitoring);
+  clear($('#systemList')).append(...(monitoring.items.length ? monitoring.items.map((item) => h('li', null,
+    h('span', { class: `status-dot ${item.ok ? (item.partial ? '' : 'online') : 'offline'}`, 'aria-hidden': 'true' }),
+    h('span', null, item.name), h('strong', null, item.text))) : [h('li', null, 'Every source is turned off')]));
+
+  const readable = totals.sources.length > 0;
+  $('#statLog').textContent = readable ? formatNumber(totals.total) : '—';
+  $('#statLogFoot').textContent = !totals.done ? 'Counting…'
+    : (readable ? split(totals.sources.map((s) => [s.key, s.total])) : 'No log can be read');
+
+  const counted = Object.keys(day.by_source).length > 0;
+  $('#statDay').textContent = counted ? formatNumber(day.total) : '—';
+  $('#statDayFoot').textContent = !day.done ? 'Counting…' : (counted ? split(Object.entries(day.by_source)) : 'No log can be read');
+
   $('#statMonitor').textContent = monitor.running ? 'On' : 'Off';
-  $('#statMonitorFoot').textContent = monitor.last_error ? 'Last check failed' : (monitor.last_run ? `Last check ${relativeTime(monitor.last_run)}` : 'Starts with the dashboard');
+  $('#statMonitorFoot').textContent = monitor.last_error ? 'Last check failed'
+    : (monitor.running ? `Checks new events for alerts${monitor.last_run ? ` · ${relativeTime(monitor.last_run)}` : ''}` : 'New events are not checked for alerts');
 }
 
-function distributionRow(name, count, max) {
-  const fill = h('div', { class: 'distribution-fill' });
-  fill.style.width = `${Math.max(count ? 2 : 0, (count / max) * 100)}%`;
-  return h('div', { class: 'distribution-row wide-label' },
-    h('span', { class: 'distribution-name' }, name),
-    h('div', { class: 'distribution-track', role: 'img', 'aria-label': `${name}: ${count} events` }, fill),
-    h('span', { class: 'distribution-count' }, formatNumber(count)));
+function renderDay(day) {
+  const data = sourceData();
+  const color = (name) => (name === 'Sysmon' ? data.sysmonColor : data.windowsColor);
+  const bars = day.hours.map((hour) => {
+    const sums = {};
+    Object.entries(hour.counts).forEach(([key, count]) => { sums[sourceName(key)] = (sums[sourceName(key)] || 0) + count; });
+    return { start: parseTime(hour.start), sums, total: Object.values(sums).reduce((a, b) => a + b, 0) };
+  });
+  const max = Math.max(1, ...bars.map((bar) => bar.total));
+  const clock = (date) => date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const chart = clear($('#dayChart'));
+  chart.append(...bars.map((bar) => h('div', { class: 'day-bar', title: `${clock(bar.start)}: ${formatNumber(bar.total)} events` },
+    ['Windows', 'Sysmon'].filter((name) => bar.sums[name]).map((name) => {
+      const part = h('div', { class: `day-part c-${color(name)}` });
+      part.style.height = `${Math.max(3, (bar.sums[name] / max) * 100)}%`;
+      return part;
+    }))));
+  if (!day.total) chart.append(h('p', { class: 'day-empty' }, day.done ? 'No events in the last 24 hours' : 'Counting…'));
+  chart.setAttribute('aria-label', `Events per hour in the last 24 hours. ${formatNumber(day.total)} events, at most ${formatNumber(day.total ? max : 0)} in one hour.`);
+  const names = [...new Set(Object.keys(day.by_source).map(sourceName))];
+  clear($('#dayLegend')).append(...names.map((name) => h('span', { class: `legend-item c-${color(name)}` }, h('i', { 'aria-hidden': 'true' }), name)));
+  $('#dayStart').textContent = clock(bars[0].start);
+  $('#dayMiddle').textContent = clock(bars[12].start);
 }
 
-function renderActivity(summary, eventsError, mixed) {
-  const bars = clear($('#activityBars'));
-  $('#activityTitle').textContent = mixed ? 'Activity by log' : 'Activity by type';
-  if (eventsError || !summary) {
-    $('#activityNote').textContent = 'No event data available yet.';
-    $('#activityTag').textContent = '';
-    bars.append(h('div', { class: 'empty-state' }, eventsError ? eventsError.message : 'No data.'));
-    return;
-  }
-  $('#activityNote').textContent = summary.sample_size
-    ? `Based on the latest ${formatNumber(summary.sample_size)} events` + (summary.oldest ? `, going back to ${formatTime(summary.oldest)}.` : '.')
-    : (mixed ? 'No events in the chosen logs.' : 'The Sysmon log is empty.');
-  $('#activityTag').textContent = 'SAMPLE';
-  if (!summary.sample_size) {
-    bars.append(h('div', { class: 'empty-state' }, 'No events recorded yet. Do something on the computer, then refresh.'));
-    return;
-  }
-  if (mixed) {
-    const rows = Object.entries(summary.counts_by_source).sort((a, b) => b[1] - a[1]);
-    rows.forEach(([name, count]) => bars.append(distributionRow(name, count, rows[0][1])));
-    return;
-  }
-  const counts = summary.counts_by_category;
-  const max = Math.max(1, ...Object.values(counts));
-  for (const key of CATEGORY_ORDER) bars.append(distributionRow(CATEGORY_LABELS[key], counts[key] || 0, max));
-  if (summary.top_processes.length) {
-    bars.append(h('p', { class: 'hint-text' }, 'Most active programs: ', summary.top_processes.slice(0, 5).map((p) => `${p.name} (${formatNumber(p.count)})`).join(', ')));
-  }
-}
-
-/* Show only the parts that belong to the chosen sources. */
-function renderSources(data) {
-  const shown = { sysmon: data.sysmon_shown, windows: Boolean(data.windows) };
-  $$('[data-for]').forEach((part) => { part.hidden = !shown[part.dataset.for]; });
-  $('.stat-grid').classList.toggle('six', shown.sysmon && shown.windows);
-  if (!shown.windows) return;
-  const { logs, day_cap: cap } = data.windows;
-  const readable = logs.filter((log) => !log.problem);
-  $('.windows-panel').classList.toggle('wide', shown.sysmon);
-  $('#statWinLogs').textContent = `${readable.length} of ${logs.length}`;
-  $('#statWinLogsFoot').textContent = readable.length === logs.length ? 'All can be read' : 'Some cannot be read';
-  const total = readable.reduce((sum, log) => sum + log.day, 0);
-  $('#statWinDay').textContent = `${readable.some((log) => log.day >= cap) ? '≥ ' : ''}${formatNumber(total)}`;
-  clear($('#windowsLogs')).append(...logs.map((log) => h('tr', null,
-    h('td', null, h('a', { class: 'text-link', href: `/events?view=windows&log=${encodeURIComponent(log.name)}` }, log.label)),
-    h('td', null, log.problem ? '—' : `${log.day >= cap ? '≥ ' : ''}${formatNumber(log.day)}`),
-    h('td', { class: log.problem ? 'source-problems' : 'event-time' }, log.problem || (log.latest ? formatTime(log.latest) : 'No events')))));
-  if (!logs.length) $('#windowsLogs').append(h('tr', null, h('td', { colspan: 3, class: 'empty-cell' }, 'No logs chosen.')));
-}
-
-function renderSysmon(sysmon, applied) {
-  const states = {
-    running: ['online', 'Sysmon is running'], stopped: ['offline', 'Sysmon is stopped'],
-    not_installed: ['offline', 'Sysmon is not installed'], unsupported: ['', 'Not available on this system'],
-  };
-  const [cls, title] = states[sysmon.state] || ['', 'Unknown'];
-  $('#serviceOrb').className = `service-orb ${cls}`;
-  $('#serviceTitle').textContent = title;
-  $('#serviceText').textContent = sysmon.message || '';
-  const rows = [
-    ['Administrator rights', sysmon.admin === null ? 'Unknown' : (sysmon.admin ? 'Yes' : 'No (needed to apply configs)')],
-    ['Configuration applied', applied.applied ? (applied.matches_draft ? 'Matches your draft' : 'Draft has changed since') : 'Not applied by this dashboard'],
-  ];
-  const details = clear($('#serviceDetails'));
-  rows.forEach(([k, v]) => details.append(h('div', null, h('span', null, k), h('strong', null, v))));
+/* Fill a list with as many items as fit; on small screens a short, fixed number. */
+function fill(box, host, items) {
+  host.replaceChildren(...(FIT.matches ? items : items.slice(0, SHORT_LIST)));
+  while (FIT.matches && box.scrollHeight > box.clientHeight && host.children.length > 1) host.lastElementChild.remove();
 }
 
 function renderRecent(events, eventsError) {
-  const body = clear($('#recentEvents'));
+  const body = $('#recentEvents');
   const data = sourceData();
   if (eventsError || !events.length) {
-    body.append(h('tr', null, h('td', { colspan: data.windows ? 4 : 3, class: 'empty-cell' }, eventsError ? eventsError.message : 'No events yet.')));
+    body.replaceChildren(h('tr', null, h('td', { colspan: data.windows ? 4 : 3, class: 'empty-cell' }, eventsError ? eventsError.message : 'No events yet.')));
     return;
   }
-  events.forEach((event) => {
+  fill(body.closest('.fit-list'), body, events.map((event) => {
     const open = () => { location.href = `/events?record=${event.record_id}${event.source ? `&log=${encodeURIComponent(event.source)}` : ''}`; };
     const color = event.source ? data.windowsColor : data.sysmonColor;
     const row = h('tr', { class: 'clickable-row', tabindex: '0', onClick: open, onKeydown: (e) => { if (e.key === 'Enter') open(); } },
       h('td', { class: 'event-time' }, formatTime(event.time)),
       data.windows ? h('td', { class: 'nowrap' }, h('span', { class: `badge source-badge c-${color}` }, event.source ? event.log : 'Sysmon')) : null,
-      h('td', null, h('span', { class: 'event-id', title: typeName(event) }, event.id), ' ', typeName(event)),
-      h('td', { class: 'event-summary-cell' }, event.details));
+      h('td', { class: 'nowrap' }, h('span', { class: 'event-id', title: typeName(event) }, event.id), ' ', typeName(event)),
+      h('td', { class: 'event-summary-cell', title: event.details }, event.details));
     if (data.windows && data.colorRows) row.classList.add('src-row', 'tinted', `c-${color}`);
-    body.append(row);
-  });
+    return row;
+  }));
 }
 
 function renderAlerts(alerts) {
-  const host = clear($('#recentAlerts'));
+  const host = $('#recentAlerts');
   if (!alerts.recent.length) {
-    host.append(h('div', { class: 'empty-state' }, alerts.rules_enabled
-      ? 'No alerts yet.'
+    host.replaceChildren(h('div', { class: 'empty-state' }, alerts.rules_enabled
+      ? 'No open alerts.'
       : 'No rules are turned on. Add some on the Alerts page.'));
     return;
   }
-  alerts.recent.forEach((alert) => host.append(h('a', { class: 'dashboard-alert-row', href: `/events?alert=${alert.id}` },
+  fill(host, host, alerts.recent.map((alert) => h('a', { class: `dashboard-alert-row ${alert.severity}`, href: `/events?alert=${alert.id}` },
     h('div', null, h('strong', null, alert.rule_name), h('small', null, `${formatTime(alert.event_time)} · ${eventTypeName(alert.event_id)}`)),
     severityBadge(alert.severity))));
 }
 
+function renderLists() {
+  if (!last) return;
+  renderRecent(last.recent_events, last.events_error);
+  renderAlerts(last.alerts);
+}
+
 async function load() {
-  if (loading) { again = true; return; }
+  if (loading) return;
   loading = true;
+  clearTimeout(soon);
   const state = $('#refreshState');
-  state.textContent = 'Updating…';
+  $('#refreshButton').classList.add('is-busy');     // the text stays, so nothing moves
   try {
-    const view = currentView();
-    const data = await api(`/api/dashboard/overview${view === 'sysmon' || view === 'windows' ? `?view=${view}` : ''}`);
+    const data = await api('/api/dashboard/overview');
+    last = data;
     $('#sourceProblems').textContent = (data.problems || []).join(' ');
-    setupGuide(data.sysmon, data.events_error);
-    renderSources(data);
+    setupGuide(data);
+    renderAlertBand(data.alerts);
     renderStats(data);
-    renderActivity(data.summary, data.events_error, data.mixed);
-    renderSysmon(data.sysmon, data.applied);
-    renderRecent(data.recent_events, data.events_error);
-    renderAlerts(data.alerts);
+    renderDay(data.day);
+    renderLists();
     state.textContent = `Updated ${new Date().toLocaleTimeString()}`;
+    if (!data.day.done || !data.totals.done) soon = setTimeout(load, 500);
   } catch (error) {
     state.textContent = 'Update failed';
     toast(friendly(error), 'error');
-  } finally { loading = false; if (again) { again = false; load(); } }
+  } finally { loading = false; $('#refreshButton').classList.remove('is-busy'); }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  const saved = safeStorage((store) => store.getItem('overviewView'));
-  $$('input[name="overviewView"]').forEach((radio) => {
-    radio.checked = radio.value === (saved || 'both');
-    radio.addEventListener('change', () => { safeStorage((store) => store.setItem('overviewView', radio.value)); load(); });
-  });
   $('#refreshButton').addEventListener('click', load);
+  window.addEventListener('resize', debounce(renderLists, 150));
   load();
   setInterval(() => { if (!document.hidden) load(); }, 30000);
 });

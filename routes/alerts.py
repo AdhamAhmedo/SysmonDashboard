@@ -5,7 +5,7 @@ import json
 from flask import Blueprint, Response, jsonify, render_template, request
 
 from routes.common import api, api_error, json_body
-from services import alert_service, export_service, log_sources, windows_events
+from services import alert_service, archive_service, export_service, log_sources, windows_events
 from services.alert_monitor import monitor
 from utils.validators import InputError, clamp_choice, parse_int
 
@@ -232,3 +232,38 @@ def evidence_delete(alert_id):
 def delete_alerts():
     deleted = alert_service.delete_alerts(json_body().get("ids"))
     return jsonify({"success": True, "deleted": deleted})
+
+
+# ---- named archives
+@alerts_bp.route("/archive")
+def archive_page():
+    return render_template("archive.html", active_page="alerts")
+
+
+@alerts_bp.route("/api/archives", methods=["GET"])
+@api
+def archives():
+    return jsonify({"success": True, **archive_service.listing(request.args.get("folder", ""))})
+
+
+@alerts_bp.route("/api/archives", methods=["POST"])
+@api
+def archives_change():
+    body = request.get_json(silent=True) or {}
+    action, folder = body.get("action"), str(body.get("folder") or "")
+    ids = body.get("ids")
+    ids = [str(i) for i in ids] if isinstance(ids, list) else None
+    result = {}
+    if action == "create":
+        result["created"] = archive_service.create(body.get("name"), folder)
+    elif action == "move_folder":
+        archive_service.move_folder(str(body.get("id")), folder)
+    elif action == "delete_folder":
+        archive_service.delete_folder(str(body.get("id")))
+    elif action == "move_alerts":
+        result["moved"] = archive_service.move_alerts(ids or [], folder)
+    elif action == "archive":
+        result["moved"] = archive_service.archive_alerts(folder, ids)
+    else:
+        raise ValueError("Unknown action.")
+    return jsonify({"success": True, **result})

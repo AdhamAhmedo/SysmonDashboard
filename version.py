@@ -1,4 +1,4 @@
 """Single source of truth for the application version."""
 
-__version__ = "2.14.1"
+__version__ = "2.14.2"
 APP_NAME = "Sysmon Dashboard"

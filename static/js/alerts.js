@@ -210,7 +210,7 @@ function openTemplates() {
 /* ---------- alerts ---------- */
 function applyBulkBar() {
   $('#selectAll').hidden = !S.alerts.length;
-  $('#archiveAll').hidden = !S.alerts.length || $('#showArchive').checked;
+  $('#archiveAll').hidden = !S.alerts.length;
   $('#bulkBar').hidden = S.selected.size === 0;
   $('#bulkCount').textContent = `${S.selected.size} selected`;
   $('#selectAll').checked = S.alerts.length > 0 && S.alerts.every((a) => S.selected.has(a.id));
@@ -219,7 +219,7 @@ function applyBulkBar() {
 const statusChip = (status) => h('span', { class: `status-chip ${status}` }, status);
 
 function renderAlerts() {
-  const archived = $('#showArchive').checked;
+  const archived = false;
   const rows = S.alerts.length ? S.alerts.map((a, index) => {
     const row = h('tr', { class: 'clickable-row', tabindex: '0', 'aria-label': `${a.severity} alert: ${a.rule_name}. Press Enter to open the event.` },
       h('td', { class: 'check-cell' }, h('input', { type: 'checkbox', checked: S.selected.has(a.id), 'aria-label': `Select alert ${a.rule_name}`,
@@ -238,7 +238,7 @@ function renderAlerts() {
 }
 
 function openAlert(index) {
-  const archived = $('#showArchive').checked;
+  const archived = false;
   EventDetail.open({
     items: S.alerts.map((a) => ({ id: a.event_id, alert_id: a.id, record_id: a.record_id, source: a.channel })), index,
     load: async (item) => { const data = await api(`/api/alert/${item.alert_id}/event`); if (archived && data.alert) data.alert.archived = true; return data; },
@@ -251,14 +251,13 @@ async function loadHistory() {
     const params = new URLSearchParams({ limit: '500' });
     if ($('#severityFilter').value) params.set('severity', $('#severityFilter').value);
     if ($('#statusFilter').value) params.set('status', $('#statusFilter').value);
-    if ($('#showArchive').checked) params.set('archived', 'true');
     const data = await api(`/api/alerts/history?${params}`);
     S.alerts = data.alerts;
     S.total = data.overview.total;
     const live = data.overview;
     $('#countAlerts').textContent = live.by_status.new ? `${live.by_status.new} new` : (live.total ? String(live.total) : '');
     $('#historySummary').textContent = S.alerts.length
-      ? `${formatNumber(S.alerts.length)} shown${$('#showArchive').checked ? ' (archive)' : ` of ${formatNumber(live.total)}`}` : '';
+      ? `${formatNumber(S.alerts.length)} shown of ${formatNumber(live.total)}` : '';
     S.selected = new Set([...S.selected].filter((id) => S.alerts.some((a) => a.id === id)));
     renderAlerts();
   } catch (error) { $('#historyRows').replaceChildren(h('tr', null, h('td', { colspan: 7, class: 'empty-cell' }, friendly(error)))); }
@@ -277,11 +276,14 @@ async function bulkDelete() {
   catch (error) { toast(friendly(error), 'error'); }
 }
 
-async function archiveAll() {
-  if (!S.total) { toast('There are no alerts to archive.', 'info'); return; }
-  const ok = await confirmAction({ title: 'Archive all alerts?', message: 'They leave this list but are kept in the archive. Nothing is deleted. Turn on “Show archive” to see them.', confirmLabel: 'Archive' });
-  if (!ok) return;
-  try { const r = await api('/api/alerts/history', { method: 'DELETE' }); toast(r.message, 'success'); S.selected.clear(); loadHistory(); } catch (error) { toast(friendly(error), 'error'); }
+async function archiveAlerts(ids) {
+  if (!ids && !S.total) { toast('There are no alerts to archive.', 'info'); return; }
+  try {
+    const folder = await chooseArchive({ title: ids ? `Archive ${ids.length} alerts` : 'Archive all alerts', allowNew: true });
+    if (folder === null) return;
+    const r = await archivePost({ action: 'archive', folder, ids });
+    toast(`${r.moved} alerts moved to the archive.`, 'success'); S.selected.clear(); loadHistory();
+  } catch (error) { toast(friendly(error), 'error'); }
 }
 
 async function deleteArchive() {
@@ -377,8 +379,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#addCondition').addEventListener('click', () => $('#conditionsList').append(conditionRow({})));
   $('#severityFilter').addEventListener('change', loadHistory);
   $('#statusFilter').addEventListener('change', loadHistory);
-  $('#showArchive').addEventListener('change', () => { S.selected.clear(); loadHistory(); });
-  $('#archiveAll').addEventListener('click', archiveAll);
+    $('#archiveAll').addEventListener('click', () => archiveAlerts(null));
+  $('#bulkArchive').addEventListener('click', () => archiveAlerts([...S.selected]));
   $('#deleteArchive').addEventListener('click', deleteArchive);
   $('#importRules').addEventListener('change', importRules);
   $$('[data-bulk]').forEach((b) => b.addEventListener('click', () => bulk(b.dataset.bulk)));

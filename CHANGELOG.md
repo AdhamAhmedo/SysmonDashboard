@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.14.2 - 2026-12-27
+
+Named archives on their own page.
+
+### Added
+- **Archive Page:** Open it with **Archive** on the Alerts page. Archives show as tiles and can be inside each other.
+- **Naming:** Archiving asks for a name (the date is filled in) or an existing archive. You can also archive selected alerts.
+- **Moving:** Move alerts and archives between archives. An empty archive can be removed.
+
+### Changed
+- **Show Archive:** The checkbox is replaced by the Archive page. Alerts archived before are under **Unsorted**.
+
 ## 2.14.1 - 2026-12-27
 
 A simpler Alerts page.

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Archive · {{ app_name }}{% endblock %}
+{% block body_class %}compact-page{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><h1>Archive</h1></div>
+  <div class="heading-actions">
+    <a class="button button-secondary button-small" href="/alerts">Back to alerts</a>
+    <button class="button button-primary button-small" id="newArchive" type="button">+ New archive</button>
+  </div>
+</section>
+<section class="panel">
+  <nav class="archive-path" id="archivePath" aria-label="Archive location"></nav>
+  <div class="archive-tiles" id="archiveTiles"></div>
+  <div class="filter-toolbar tight" id="archiveBar" hidden>
+    <span id="archiveCount" role="status"></span>
+    <button class="button button-secondary button-small" id="moveAlerts" type="button" disabled>Move to…</button>
+    <button class="button button-danger button-small" id="deleteAlerts" type="button" disabled>Delete</button>
+  </div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Archived alerts">
+    <table><caption class="sr-only">Archived alerts</caption>
+      <thead><tr><th scope="col"><input type="checkbox" id="selectArchived" aria-label="Select all"></th><th scope="col">EVENT TIME</th><th scope="col">SEVERITY</th><th scope="col">STATUS</th><th scope="col">RULE</th><th scope="col">EVENT</th></tr></thead>
+      <tbody id="archiveRows"></tbody></table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/archive_dialog.js') }}"></script><script src="{{ url_for('static', filename='js/archive.js') }}"></script>{% endblock %}

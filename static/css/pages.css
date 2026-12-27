@@ -875,3 +875,9 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 .compact-page .fill-panel:not([hidden]) { display: flex; flex-direction: column; min-height: calc(100dvh - 140px); }
 .compact-page .page-content:has(.fill-panel) { padding-bottom: 6px; }
 .corner-count { margin-top: auto; padding: 6px 10px; text-align: right; color: var(--muted); font-size: 11px; }
+
+/* Events: hidden row numbers, a one-line details title and a tidier column list. */
+.event-table.numbers-hidden td.row-number { font-size: 0; }
+.drawer-header h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#columnsMenu { font-size: 11px; }
+#columnsMenu .menu-check { padding-top: 3px; padding-bottom: 3px; font-size: 11px; }

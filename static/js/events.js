@@ -64,7 +64,7 @@ function setWidth(key, pixels) {
   store('eventColumnWidths', widths);
   applyWidths(); renderColumnsMenu();
 }
-const wideNumbers = () => safeStorage((s) => s.getItem('eventNumberWide')) === 'on';
+const numbersShown = () => safeStorage((s) => s.getItem('eventNumbers')) !== 'off';
 
 function applyWidths() {
   const table = $('.event-table'), mode = widthMode(), columns = visibleColumns();
@@ -74,6 +74,7 @@ function applyWidths() {
   table.classList.toggle('is-fit', mode === 'fit');
   table.style.width = '';
   $('colgroup', table)?.remove();
+  table.classList.toggle('numbers-hidden', !numbersShown());
   if (mode === 'auto') return;
   const cols = columns.map((c) => {
     const col = h('col');
@@ -82,7 +83,7 @@ function applyWidths() {
   });
   // expanded: as wide as the largest number in view needs
   const largest = Math.max(1, ...$$('#eventRows td.row-number').map((td) => td.textContent.length));
-  const first = h('col'); first.style.width = `${wideNumbers() ? Math.max(ROW_NUMBER_WIDTH, largest * 8 + 12) : ROW_NUMBER_WIDTH}px`;
+  const first = h('col'); first.style.width = `${numbersShown() ? Math.max(ROW_NUMBER_WIDTH, largest * 8 + 12) : ROW_NUMBER_WIDTH}px`;
   table.prepend(h('colgroup', null, first, cols));
   if (mode === 'custom') table.style.width = `${columns.reduce((total, c) => total + (widths[c.key] || 160), ROW_NUMBER_WIDTH)}px`;
 }
@@ -120,7 +121,14 @@ function headCell(column) {
   const title = h('button', { type: 'button', class: 'col-title', 'aria-haspopup': 'true', onClick: (e) => { e.stopPropagation(); openColumnMenu(column, title); } },
     column.field ? column.label : column.label.toUpperCase());
   const th = h('th', { scope: 'col', 'data-key': column.key, title: column.label, draggable: 'true' }, title, grip);
-  th.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/column', column.key));
+  th.addEventListener('dragstart', (e) => {
+    e.dataTransfer.setData('text/column', column.key);
+    const box = $('#tableWrap'), top = box.scrollTop, page = scrollY;       // the list must not move while dragging
+    const hold = () => { if (box.scrollTop !== top) box.scrollTop = top; if (scrollY !== page) scrollTo(scrollX, page); };
+    box.addEventListener('scroll', hold); addEventListener('scroll', hold);
+    addEventListener('dragend', () => { box.removeEventListener('scroll', hold); removeEventListener('scroll', hold); }, { once: true, capture: true });
+    addEventListener('drop', () => setTimeout(() => { box.removeEventListener('scroll', hold); removeEventListener('scroll', hold); }), { once: true });
+  });
   th.addEventListener('dragover', (e) => e.preventDefault());
   th.addEventListener('drop', (e) => { e.preventDefault(); moveColumn(e.dataTransfer.getData('text/column'), column.key); });
   const width = () => th.getBoundingClientRect().width;
@@ -220,13 +228,14 @@ function recordUrl(item) {
 function saveColumns(map) { safeStorage((s) => s.setItem('eventColumns', JSON.stringify(map))); }
 
 function renderColumnsMenu() {
+  const place = $('#columnsMenu').scrollTop;
   const menu = clear($('#columnsMenu'));
   const shown = new Set(visibleColumns().map((c) => c.key));
   const optional = availableColumns();
   const item = (c) => {
     const check = h('label', { class: 'menu-check' }, h('input', { type: 'checkbox', checked: shown.has(c.key), disabled: shown.has(c.key) && shown.size === 1, onChange: (e) => {
       saveColumns({ ...savedColumns(), ...Object.fromEntries(optional.map((x) => [x.key, x.key === c.key ? e.target.checked : shown.has(x.key)])) });
-      renderColumnsMenu(); renderTable(); if (c.field && e.target.checked) loadPage(); $(`#columnsMenu input[data-key="${c.key}"]`)?.focus(); } }), ` ${c.label}`);
+      renderColumnsMenu(); renderTable(); if (c.field && e.target.checked) loadPage(); $(`#columnsMenu input[data-key="${c.key}"]`)?.focus({ preventScroll: true }); $('#columnsMenu').scrollTop = place; } }), ` ${c.label}`);
     check.firstChild.dataset.key = c.key;
     return h('div', { class: 'column-item' }, check, c.field ? h('button', { type: 'button', class: 'column-delete', title: `Delete ${c.label}`,
       'aria-label': `Delete column ${c.label}`, onClick: (e) => { e.stopPropagation(); deleteFieldColumn(c.field); } }, '×') : null);
@@ -388,8 +397,8 @@ function cellFor(column, event) {
 }
 
 function drawHead(columns = visibleColumns()) {
-  $('#eventHead').replaceChildren(h('tr', null, h('th', { scope: 'col', class: 'row-number' }, h('button', { type: 'button', class: 'number-toggle', 'aria-pressed': String(wideNumbers()), 'aria-label': 'Show full row numbers',
-    onClick: () => { safeStorage((s) => s.setItem('eventNumberWide', wideNumbers() ? 'off' : 'on')); renderTable(); } }, '#')), columns.map(headCell)));
+  $('#eventHead').replaceChildren(h('tr', null, h('th', { scope: 'col', class: 'row-number' }, h('button', { type: 'button', class: 'number-toggle', 'aria-pressed': String(!numbersShown()), 'aria-label': 'Show full row numbers',
+    onClick: () => { safeStorage((s) => s.setItem('eventNumbers', numbersShown() ? 'off' : 'on')); renderTable(); } }, '#')), columns.map(headCell)));
 }
 function noteRow(text, columns, onClick = null) {
   return h('tr', { class: 'note-row' }, h('td', { colspan: columns + 1, class: 'empty-cell' },
@@ -400,7 +409,7 @@ function emptyText() {
   return currentView() === 'sysmon' ? 'No events yet. If Sysmon is installed, use the computer for a moment and press Refresh.' : 'No events in the chosen logs.';
 }
 
-const blank = () => h('span', { class: 'muted' }, 'empty');
+const blank = () => h('span', { class: 'is-blank' });
 
 function eventRow(event, number, columns, colors, open) {
   const row = h('tr', { tabindex: '0', class: 'clickable-row', 'aria-label': `${windowsOn() ? `${event.source ? event.log : 'Sysmon'}: ` : ''}${typeName(event)} at ${formatTime(event.time)}. Press Enter for details.` },
@@ -724,6 +733,40 @@ function setupChartResize() {
   });
 }
 
+/* The alert's row can be far down the list: count to it, then go there. */
+async function showMarked() {
+  let cursor = null, before = 0;
+  try {
+    for (let step = 0; step < 40 && state.marked; step += 1) {
+      const data = await api(`/api/events?${pageParams(state.applied, 500, cursor)}`);
+      const at = data.events.findIndex((e) => String(e.record_id) === state.marked.record && e.time === state.marked.time);
+      if (at >= 0) { await goToRow(before + at + 1); return; }
+      if (!data.more) return;
+      before += data.events.length; cursor = data.next_cursor;
+    }
+  } catch (error) { toast(friendly(error), 'error'); }
+}
+
+/* Leaving the page keeps the list; coming back shows it again without a new search. */
+const pageKey = () => pageParams(state.applied || readFilters(), $('#pageSize').value, null).toString();
+function keepPage() {
+  if (scrollMode() || state.searching || !state.events.length) { sessionStorage.removeItem('keptPage'); return; }
+  const { page, cursors, offsets, events, nextCursor, more, capped, scanned } = state;
+  try { sessionStorage.setItem('keptPage', JSON.stringify({ key: pageKey(), top: $('#tableWrap').scrollTop, page, cursors, offsets, events, nextCursor, more, capped, scanned })); } catch (error) { /* too large: searched again next time */ }
+}
+function restorePage(link) {
+  if (link.has('alert') || link.has('record') || scrollMode() || performance.getEntriesByType('navigation')[0]?.type === 'reload') return false;
+  try {
+    const { key, top, ...kept } = JSON.parse(sessionStorage.getItem('keptPage'));
+    if (key !== pageKey()) return false;
+    Object.assign(state, kept);
+    state.highlight = state.highlight || parseTerms($('#searchInput').value);
+  } catch (error) { return false; }
+  renderTable(); renderMeta(false);
+  $('#tableWrap').scrollTop = top;
+  return true;
+}
+
 /* ---------- deep links: /events?record=ID or /events?alert=ID ---------- */
 async function openFromUrl(params) {
   const alertId = params.get('alert');
@@ -735,7 +778,7 @@ async function openFromUrl(params) {
         $('#timeMode').value = 'around'; $('#atTime').value = toLocalInput(parseTime(data.event.time) || new Date()); $('#atTol').value = '300';
         state.marked = { record: String(data.event.record_id), time: data.event.time };
         showTimeInputs(); openTimeBox(false); syncUrl(); state.applied = readFilters(); history.replaceState(null, '', `${location.pathname}${location.search}`);
-        state.cursors = [null]; state.page = 0; loadPage(); loadTimeline(); loadMatches();
+        state.cursors = [null]; state.page = 0; loadPage().then(showMarked); loadTimeline(); loadMatches();
       }
       EventDetail.open({ items: [{ id: data.alert.event_id, alert_id: alertId }], index: 0, load: () => api(`/api/alert/${alertId}/event`) });
     } else if (record) {
@@ -790,7 +833,9 @@ document.addEventListener('DOMContentLoaded', () => {
   setupCounts();
   setupChartToggle();
   setupChartResize();
-  loadPage(); loadTimeline(); loadCounts(); loadMatches();
+  if (!restorePage(deepLink)) loadPage();
+  loadTimeline(); loadCounts(); loadMatches();
+  addEventListener('pagehide', keepPage);
   openFromUrl(deepLink);
 });
 

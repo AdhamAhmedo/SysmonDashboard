@@ -106,7 +106,7 @@ const EventDetail = (() => {
   /* ---------- Details tab ---------- */
   function valueNode(name, value) {
     const text = Array.isArray(value) ? value.join(', ') : String(value ?? '');
-    const node = h('span', { class: 'detail-value' }, marked(text) || h('span', { class: 'muted' }, 'empty'));
+    const node = h('span', { class: 'detail-value' }, marked(text) || '');
     if (/Ip$/.test(name) && text) node.append(' ', h('span', { class: 'badge' }, text.includes(':') ? 'IPv6' : 'IPv4'));
     if (/^(Image|ParentImage|SourceImage|TargetImage|ImageLoaded|TargetFilename)$/.test(name) && text) node.classList.add('is-path');
     return node;
@@ -337,6 +337,14 @@ const EventDetail = (() => {
     Object.assign(state, { items: previous.items, index: previous.index, load: previous.load, tab: 'details' });
     show();
   }
+
+  function fitTitle() {
+    const title = el('drawerTitle');
+    title.style.fontSize = '';
+    for (let size = 17; size > 11 && title.scrollWidth > title.clientWidth; size -= 1) title.style.fontSize = `${size - 1}px`;
+    title.title = title.textContent;
+  }
+  new MutationObserver(() => requestAnimationFrame(fitTitle)).observe(document.getElementById('drawerTitle'), { childList: true, characterData: true, subtree: true });
 
   function open({ items, index = 0, terms = [], load, onAlertChanged = null, whole = null }) {
     Object.assign(state, { whole, items, index, terms, load, back: [], onAlertChanged, showRule: false, tab: safeStorage((s) => s.getItem('eventTab')) || 'details' });

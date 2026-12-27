@@ -144,7 +144,7 @@ function timelineBars(data, sel) {
     if (!count) return h('span', { class: 'timeline-bar is-empty', 'data-index': index });     // nothing to open
     const sysmon = bucket.counts.sysmon || 0;
     const detail = windowsOn() ? ` (Sysmon ${formatNumber(sysmon)}, Windows ${formatNumber(count - sysmon)})` : '';
-    const label = `${dayLabel(new Date(start))} ${clockLabel(new Date(start), data.bucket_seconds < 60)}, ${spanText(width)}: ${formatNumber(count)} events${detail}. Click to select, double-click to zoom in.`;
+    const label = `${dayLabel(new Date(start))} ${clockLabel(new Date(start), data.bucket_seconds < 60)}, ${spanText(width)}: ${formatNumber(count)} events${detail}`;
     const parts = [['windows', count - sysmon], ['sysmon', sysmon]].filter(([, n]) => n).map(([name, n]) => {
       const part = h('span', { class: `bar-part${windowsOn() ? ` c-${colors[name]}` : ''}` });
       part.style.flexGrow = n;

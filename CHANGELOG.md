@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.17.7 - 2026-12-28
+
+Fixes on the Events page.
+
+### Fixed
+- **Open in Events:** The list now moves to the alert’s row, also when it is far down.
+- **Coming Back:** With pages, the list returns as it was left, without a new search.
+- **Total Box:** The click that closes it no longer opens anything else.
+- **Column Dragging:** The list stays still while a column is moved.
+- **Columns Menu:** It keeps its place when a column is selected.
+
+### Changed
+- **Empty Values:** Left blank.
+- **Row Numbers:** Click **#** to hide or show them.
+- **Details Title:** Stays on one line.
+- **Chart Tooltips:** Without repeated click instructions.
+
 ## 2.17.6 - 2026-12-28
 
 Longer alert lists and a better Archive.

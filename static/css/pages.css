@@ -813,3 +813,15 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 .tl-controls output { margin-left: auto; font-variant-numeric: tabular-nums; }
 .tl-chosen { display: inline-flex; align-items: center; gap: 6px; }
 #deselect { border-color: var(--blue); }
+
+/* 2.14.0: saved searches as buttons beside the search box */
+.filter-toolbar { position: relative; }
+.saved-bar { display: flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; overflow: hidden; }
+.saved-bar[hidden] { display: none; }
+.saved-chip { flex: none; max-width: 160px; height: 26px; padding: 0 10px; overflow: hidden; border: 0; border-radius: 6px; color: var(--text); background: rgba(75,145,255,.14); font: inherit; font-size: 12px; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.saved-chip:hover, .saved-chip[aria-expanded="true"] { background: rgba(75,145,255,.3); }
+.saved-chip.is-folder:not([aria-label])::after { content: " ▾"; color: var(--muted); }
+.saved-pop { position: absolute; z-index: 45; right: auto; width: max-content; min-width: 180px; max-width: min(320px, 88vw); }
+.saved-pop[hidden] { display: none; }
+.saved-new small { color: var(--muted); font-size: 11px; }
+.saved-group .saved-group { margin-left: 10px; }

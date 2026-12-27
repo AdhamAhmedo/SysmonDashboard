@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.13.0">
-  <img alt="Version 2.13.0" src="https://img.shields.io/badge/version-2.13.0-2f75e8"></a>
+  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.14.0">
+  <img alt="Version 2.14.0" src="https://img.shields.io/badge/version-2.14.0-2f75e8"></a>
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
   <a href="https://github.com/AdhamAhmedo/SysmonDashboard/blob/main/LICENSE">
@@ -187,6 +187,7 @@ Newest events first, one page at a time, so even a huge log stays fast.
 * **Chart:** opens on the last 24 hours, with each day marked. Zoom, move and pick periods under it. Click a bar, or drag across several, to show those events; the rest stays visible, dimmed.
 * **Scrolling:** **Settings** offers pages or continuous scrolling.
 * **Go to a row:** type `#5000` in the search box.
+* **Saved searches:** buttons beside the search box; a name like `Folder/Name` groups them.
 * **Row colors:** choose the colors and their intensity in **Settings**.
 * **Columns** shows and hides columns. **+** beside a field in the event details adds it as a column. Select a column title to move or hide it, drag a title to reorder, drag an edge to resize, or choose **Fit to screen**.
 * **Click a row** for the details panel:

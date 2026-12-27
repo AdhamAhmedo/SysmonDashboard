@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.14.0 - 2026-12-27
+
+Saved searches as buttons, with folders.
+
+### Added
+- **Folders:** Save a search as **Folder/Name**. More slashes make folders inside folders.
+- **Search Buttons:** Saved searches and folders sit beside the search box. What does not fit is under **»**.
+
+### Changed
+- **Saving:** One name field replaces the name and group fields. Searches with a group are now in a folder of that name.
+
 ## 2.13.0 - 2026-12-27
 
 A new Events chart that keeps you oriented.

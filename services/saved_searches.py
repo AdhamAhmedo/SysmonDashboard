@@ -1,4 +1,5 @@
-"""Searches saved under a name, optionally in groups. Kept in the data folder, so updates keep them."""
+"""Searches saved under a name, optionally in folders ("group" is the folder path, "A/B"). Kept in the
+data folder, so updates keep them."""
 import json
 import threading
 
@@ -6,7 +7,7 @@ from utils import paths
 from utils.validators import InputError
 
 MAX_SEARCHES = 200
-LIMITS = {"name": 40, "group": 40, "query": 500}
+LIMITS = {"name": 40, "group": 200, "query": 500}
 _lock = threading.Lock()
 
 
@@ -28,6 +29,9 @@ def save(items):
         if not isinstance(item, dict):
             raise InputError("A saved search is not valid.")
         clean = {key: str(item.get(key) or "").strip() for key in LIMITS}
+        clean["group"] = "/".join(part.strip() for part in clean["group"].split("/") if part.strip())
+        if any(len(part) > LIMITS["name"] for part in clean["group"].split("/")):
+            raise InputError(f"A folder name is longer than {LIMITS['name']} characters.")
         if not clean["name"] or not clean["query"]:
             raise InputError("A saved search needs a name and a search.")
         for key, limit in LIMITS.items():

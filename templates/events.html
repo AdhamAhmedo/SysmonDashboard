@@ -70,18 +70,19 @@
   <form class="filter-toolbar" id="filterForm" data-windows="{{ '1' if sources.windows else '' }}" data-sysmon="{{ '1' if sources.sysmon else '' }}" data-color-rows="{{ '1' if sources.color_rows else '' }}" data-color-marker="{{ '1' if sources.color_marker else '' }}" data-color-strength="{{ sources.color_strength }}" data-sysmon-color="{{ sources.sysmon_color }}" data-windows-color="{{ sources.windows_color }}" role="search" aria-label="Filter events">
     <div class="search-box"><button class="search-go" type="submit" title="Search" aria-label="Search">⌕</button>
       <input aria-label="Search events" id="searchInput" type="search" placeholder="Search, filter (DestinationPort == 443), or go to a row (#5000)" maxlength="500" autocomplete="off" title="#5000 goes to that row. Words: all must appear. Filters: id == 1 &amp;&amp; Image contains powershell. Use ==, !=, contains, &gt;, &lt;, and, or, not, brackets. A pasted date and time jumps to that moment."></div>
+    <div class="saved-bar" id="savedBar" role="group" aria-label="Saved searches" hidden></div>
     <div class="menu-wrap saved-wrap">
-      <button class="button button-secondary button-small icon-button" type="button" id="savedButton" title="Saved searches" aria-label="Saved searches" aria-haspopup="true" aria-expanded="false" aria-controls="savedMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+      <button class="button button-secondary button-small icon-button" type="button" id="savedButton" title="Save or manage searches" aria-label="Saved searches" aria-haspopup="true" aria-expanded="false" aria-controls="savedMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4zM12 7v6M9 10h6"/></svg></button>
       <div class="menu-popover saved-menu" id="savedMenu" hidden>
         <div class="saved-new">
-          <input class="text-control" id="savedName" maxlength="40" placeholder="Name" aria-label="Name for this search">
-          <input class="text-control" id="savedGroup" maxlength="40" placeholder="Group (optional)" aria-label="Group" list="savedGroups">
-          <datalist id="savedGroups"></datalist>
+          <input class="text-control" id="savedName" maxlength="200" placeholder="Name, or Folder/Name" aria-label="Name for this search" aria-describedby="savedHelp">
+          <small id="savedHelp">A slash makes a folder.</small>
           <button class="button button-primary button-small" type="button" id="savedSave">Save current search</button>
         </div>
         <div class="saved-list" id="savedList"></div>
       </div>
     </div>
+    <div class="menu-popover saved-menu saved-pop" id="savedPop" hidden></div>
   </form>
   <div class="table-wrap event-table-wrap" aria-busy="false" id="tableWrap" tabindex="0" role="region" aria-label="Events table">
     <table class="event-table"><caption class="sr-only">Events, newest first</caption>

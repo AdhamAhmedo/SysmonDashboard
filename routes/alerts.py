@@ -256,6 +256,10 @@ def archives_change():
     result = {}
     if action == "create":
         result["created"] = archive_service.create(body.get("name"), folder)
+    elif action == "rename":
+        archive_service.rename(str(body.get("id")), body.get("name"))
+    elif action == "restore":
+        result["moved"] = archive_service.restore_alerts(ids or [])
     elif action == "move_folder":
         archive_service.move_folder(str(body.get("id")), folder)
     elif action == "delete_folder":

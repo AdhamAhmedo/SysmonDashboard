@@ -71,21 +71,26 @@
 
 <div id="panel-rules" role="tabpanel" aria-labelledby="tab-rules" hidden>
   <div class="alerts-layout single">
-    <section class="panel">
+    <section class="panel" id="rulesPanel">
       <div class="panel-heading"><div><h2>Your rules</h2><p class="muted" id="rulesSummary"></p></div></div>
       <div class="rules-list" id="rulesList"></div>
     </section>
     <section class="panel" id="editorPanel" hidden>
-      <div class="panel-heading"><div><h2 id="editorTitle">New rule</h2></div></div>
+      <div class="panel-heading"><div><h2 id="editorTitle">New rule</h2></div>
+        <button class="button button-secondary button-small" id="fromLibrary" type="button">From library…</button></div>
       <form id="ruleForm" novalidate>
         <label class="field-label" for="ruleName">Name</label>
         <input class="text-control" id="ruleName" maxlength="100" placeholder="For example: PowerShell started from Word" required>
-        <div class="two-fields">
+        <div>
           <div><label class="field-label" for="ruleSeverity">Severity <span id="sevHelp"></span></label>
             <select class="select-control full-width" id="ruleSeverity"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="critical">Critical</option></select></div>
+        </div>
+        <div class="condition-heading"><span class="field-label inline">Conditions <span id="conditionHelp"></span></span><button class="button button-secondary button-small" id="addCondition" type="button">+ Add condition</button></div>
+        <div class="conditions-list" id="conditionsList"></div>
+        <datalist id="fieldSuggestions"></datalist>
+        <details id="moreOptions"><summary>More options</summary>
           <div><label class="field-label" for="ruleMatch">Match when <span id="matchHelp"></span></label>
             <select class="select-control full-width" id="ruleMatch"><option value="all">ALL conditions match</option><option value="any">ANY condition matches</option></select></div>
-        </div>
         <label class="field-label" for="ruleDescription">Notes</label>
         <input class="text-control" id="ruleDescription" maxlength="300" placeholder="Optional">
         <div class="two-fields">
@@ -106,9 +111,7 @@
           <select class="select-control" id="scopeSelect"><option value="">Add an event type…</option></select>
           <div class="chip-list" id="scopeChips" aria-live="polite"></div>
         </div>
-        <div class="condition-heading"><span class="field-label inline">Conditions <span id="conditionHelp"></span></span><button class="button button-secondary button-small" id="addCondition" type="button">+ Add condition</button></div>
-        <div class="conditions-list" id="conditionsList"></div>
-        <datalist id="fieldSuggestions"></datalist>
+        </details>
         <div id="ruleError" class="notice notice-error" role="alert" hidden></div>
         <div class="editor-actions">
           <button class="button button-secondary" id="cancelRule" type="button">Cancel</button>

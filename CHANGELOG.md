@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.15.0 - 2026-12-27
+
+A simpler Alerts page, now complete.
+
+### Added
+- **Rename:** Archives can be renamed.
+- **Move to Alerts:** Archived alerts can go back to the Alerts list.
+
+### Changed
+- **New Rule:** A screen of its own with name, severity and conditions. The rest is under **More options**. **From library** opens the ready-made rules.
+
 ## 2.14.2 - 2026-12-27
 
 Named archives on their own page.

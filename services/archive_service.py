@@ -127,3 +127,41 @@ def archive_alerts(folder_id, ids=None):
             now = A.datetime.now(A.timezone.utc).isoformat()
             A.update_state(cleared_at=now, ignore_before=now, hits={})
     return len(chosen)
+
+
+def rename(folder_id, name):
+    name = " ".join(str(name or "").split())[:80]
+    if not name:
+        raise ValueError("Type a name for the archive.")
+    with A._lock:
+        items = folders()
+        for folder in items:
+            if folder["id"] == folder_id:
+                folder["name"] = name
+                A._write_json(_file(), items)
+                return
+        raise ValueError("That archive no longer exists.")
+
+
+def restore_alerts(ids):
+    """Move archived alerts back to the Alerts list."""
+    with A._lock:
+        wanted, keep, back = set(ids), [], []
+        for line in _lines():
+            try:
+                alert = json.loads(line)
+            except ValueError:
+                alert = None
+            if alert and alert.get("id") in wanted:
+                alert.pop("archive", None)
+                back.append(alert)
+            else:
+                keep.append(line)
+        history = A._read_json(paths.ALERT_HISTORY_FILE, [])
+        history = history if isinstance(history, list) else []
+        if len(history) + len(back) > A.MAX_HISTORY:
+            raise ValueError("The Alerts list is full. Archive some alerts first.")
+        # written to the list first: an interruption can leave a copy, but cannot lose an alert
+        A._write_json(paths.ALERT_HISTORY_FILE, sorted(back + history, key=A._event_sort_key, reverse=True))
+        paths.atomic_write_text(paths.ALERT_ARCHIVE_FILE, "".join(line + "\n" for line in keep))
+    return len(back)

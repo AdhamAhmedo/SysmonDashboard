@@ -141,12 +141,16 @@ function openEditor(index, preset) {
   renderScope();
   $('#conditionsList').replaceChildren(...(S.editing.conditions.length || S.scopeIds.length ? S.editing.conditions : [{}]).map(conditionRow));
   $('#ruleError').hidden = true;
+  const e = S.editing;
+  $('#moreOptions').open = Boolean(e.description || e.threshold || (e.event_ids || []).length || (e.source || 'sysmon') !== 'sysmon' || e.match === 'any');
+  $('#fromLibrary').hidden = index >= 0;
+  $('#rulesPanel').hidden = true;
   $('#editorPanel').hidden = false;
   $('#editorPanel').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   $('#ruleName').focus();
 }
 
-function closeEditor() { $('#editorPanel').hidden = true; S.editing = null; }
+function closeEditor() { $('#editorPanel').hidden = true; $('#rulesPanel').hidden = false; S.editing = null; }
 
 function readEditor() {
   return {
@@ -375,6 +379,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#showDeleted').addEventListener('click', () => { $('#moreMenu').hidden = true; $('#moreButton').setAttribute('aria-expanded', 'false'); showTab('library'); });
   $('#backToRules').addEventListener('click', () => showTab('rules'));
   $('#cancelRule').addEventListener('click', closeEditor);
+  $('#fromLibrary').addEventListener('click', () => { closeEditor(); openTemplates(); });
   $('#ruleForm').addEventListener('submit', submitRule);
   $('#addCondition').addEventListener('click', () => $('#conditionsList').append(conditionRow({})));
   $('#severityFilter').addEventListener('change', loadHistory);

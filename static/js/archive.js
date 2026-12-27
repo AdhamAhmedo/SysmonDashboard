@@ -18,6 +18,7 @@ function tile(id, name, count, actions) {
 function folderActions(folder, empty) {
   const small = (label, onClick) => h('button', { class: 'button button-ghost button-small', type: 'button', onClick }, label);
   return h('div', { class: 'archive-actions' },
+    small('Rename', () => renameFolder(folder)),
     small('Move', async () => {
       const to = await chooseArchive({ title: `Move “${folder.name}”`, topLabel: 'Top level', exclude: folder.id });
       if (to !== null) act({ action: 'move_folder', id: folder.id, folder: to });
@@ -25,8 +26,21 @@ function folderActions(folder, empty) {
     empty ? small('Remove', () => act({ action: 'delete_folder', id: folder.id })) : null);
 }
 
+function renameFolder(folder) {
+  const dialog = h('dialog', { class: 'modal', 'aria-labelledby': 'renameTitle' });
+  const close = () => { dialog.close(); dialog.remove(); };
+  const name = h('input', { class: 'text-control', id: 'renameName', maxlength: '80', value: folder.name, 'aria-labelledby': 'renameTitle' });
+  dialog.append(h('h2', { id: 'renameTitle' }, 'Rename archive'), name, h('div', { class: 'editor-actions' },
+    h('button', { class: 'button button-secondary', type: 'button', onClick: close }, 'Cancel'),
+    h('button', { class: 'button button-primary', type: 'button', id: 'renameOk', onClick: () => { close(); act({ action: 'rename', id: folder.id, name: name.value }); } }, 'Rename')));
+  dialog.addEventListener('cancel', (event) => { event.preventDefault(); close(); });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 function marks() {
   $('#moveAlerts').disabled = !V.selected.size;
+  $('#restoreAlerts').disabled = !V.selected.size;
   $('#deleteAlerts').disabled = !V.selected.size;
   $('#selectArchived').checked = V.alerts.length > 0 && V.selected.size === V.alerts.length;
   $('#archiveCount').textContent = V.selected.size ? `${V.selected.size} selected` : `${formatNumber(V.alerts.length)} alerts`;
@@ -76,6 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const to = await chooseArchive({ title: 'Move alerts', allowNew: true });
     if (to !== null) act({ action: 'move_alerts', ids: [...V.selected], folder: to });
   });
+  $('#restoreAlerts').addEventListener('click', () => act({ action: 'restore', ids: [...V.selected] }));
   $('#deleteAlerts').addEventListener('click', async () => {
     if (!(await confirmAction({ title: `Delete ${V.selected.size} alerts?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
     try { await api('/api/alerts/delete', { method: 'POST', body: { ids: [...V.selected] } }); V.selected.clear(); } catch (error) { toast(friendly(error), 'error'); }

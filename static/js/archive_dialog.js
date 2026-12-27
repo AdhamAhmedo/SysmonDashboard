@@ -10,26 +10,23 @@ function archivePath(folders, folder) {
 
 /* Ask where to put something. Resolves to a folder id ('' is the top), or null on Cancel.
    allowNew adds a name field, filled with the date. */
-async function chooseArchive({ title, allowNew = false, topLabel = 'Unsorted', exclude = '' }) {
+async function chooseArchive({ title, allowNew = false, onlyNew = false, topLabel = 'Unsorted', exclude = '' }) {
   const { folders } = await api('/api/archives');
   return new Promise((resolve) => {
     const dialog = h('dialog', { class: 'modal', 'aria-labelledby': 'archiveTitle' });
     const finish = (value) => { dialog.close(); dialog.remove(); resolve(value); };
-    const options = [...(allowNew ? [['new', 'New archive']] : []), ['', topLabel],
+    const options = [...(allowNew ? [['new', 'None']] : []), ['', topLabel],
       ...folders.filter((f) => f.id !== exclude).map((f) => [f.id, archivePath(folders, f)])];
     const where = h('select', { class: 'select-control full-width', id: 'archiveWhere' }, options.map(([v, t]) => h('option', { value: v }, t)));
-    const name = h('input', { class: 'text-control', id: 'archiveName', maxlength: '80', value: `Alerts ${new Date().toLocaleDateString('en-CA')}` });
-    const inside = h('select', { class: 'select-control full-width', id: 'archiveInside' },
-      [['', 'Top level'], ...folders.map((f) => [f.id, archivePath(folders, f)])].map(([v, t]) => h('option', { value: v }, t)));
-    const fields = h('div', { hidden: !allowNew }, h('label', { class: 'field-label', for: 'archiveName' }, 'Name'), name,
-      h('label', { class: 'field-label', for: 'archiveInside' }, 'Inside'), inside);
+    const name = h('input', { onFocus: (e) => e.target.select(), class: 'text-control', id: 'archiveName', maxlength: '80', value: `Alerts ${new Date().toLocaleDateString('en-CA')}` });
+    const fields = h('div', { hidden: !allowNew && !onlyNew }, h('label', { class: 'field-label', for: 'archiveName' }, 'Name'), name);
     where.addEventListener('change', () => { fields.hidden = where.value !== 'new'; });
     const ok = async () => {
       try {
-        finish(where.value === 'new' ? (await archivePost({ action: 'create', name: name.value, folder: inside.value })).created.id : where.value);
+        finish(onlyNew || where.value === 'new' ? (await archivePost({ action: 'create', name: name.value, folder: '' })).created.id : where.value);
       } catch (error) { toast(friendly(error), 'error'); }
     };
-    dialog.append(h('h2', { id: 'archiveTitle' }, title), h('label', { class: 'field-label', for: 'archiveWhere' }, 'Archive'), where, fields,
+    dialog.append(h('h2', { id: 'archiveTitle' }, title), ...(onlyNew ? [] : [h('label', { class: 'field-label', for: 'archiveWhere' }, allowNew ? 'Existing archive' : 'Archive'), where]), fields,
       h('div', { class: 'editor-actions' }, h('button', { class: 'button button-secondary', type: 'button', onClick: () => finish(null) }, 'Cancel'),
         h('button', { class: 'button button-primary', type: 'button', id: 'archiveOk', onClick: ok }, 'OK')));
     dialog.addEventListener('cancel', (event) => { event.preventDefault(); finish(null); });

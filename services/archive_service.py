@@ -50,7 +50,7 @@ def listing(folder_id=""):
         if where == folder_id:
             shown.append(A._public(alert))
     return {"folders": [{**f, "count": counts.get(f["id"], 0)} for f in folders()],
-            "unsorted": counts.get("", 0), "alerts": shown[::-1][:2000]}
+            "unsorted": counts.get("", 0), "alerts": shown[::-1]}
 
 
 def create(name, parent=""):

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.17.6 - 2026-12-28
+
+Longer alert lists and a better Archive.
+
+### Changed
+- **All Alerts:** The Alerts and Archive lists no longer stop at 500 or 2,000. More rows appear while scrolling.
+- **Archived Alerts:** Click one to see its details on the Archive page.
+- **Layout:** The list fills the screen, and the alert count sits in its lower corner.
+- **Archive Dialog:** New archives are created at the top level. **New archive** and **Inside** are no longer listed.
+
 ## 2.17.5 - 2026-12-27
 
 Opened alerts stand out, and a cleaner Alerts page.

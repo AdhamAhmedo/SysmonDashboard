@@ -223,7 +223,7 @@ const statusChip = (status) => h('span', { class: `status-chip ${status}` }, sta
 
 function renderAlerts() {
   const archived = false;
-  const rows = S.alerts.length ? S.alerts.map((a, index) => {
+  const rows = S.alerts.length ? S.alerts.slice(0, S.shown).map((a, index) => {
     const row = h('tr', { class: 'clickable-row', tabindex: '0', 'aria-label': `${a.severity} alert: ${a.rule_name}. Press Enter to open the event.` },
       h('td', { class: 'check-cell' }, h('input', { type: 'checkbox', checked: S.selected.has(a.id), 'aria-label': `Select alert ${a.rule_name}`,
         onClick: (e) => e.stopPropagation(), onChange: (e) => { if (e.target.checked) S.selected.add(a.id); else S.selected.delete(a.id); applyBulkBar(); } })),
@@ -249,13 +249,22 @@ function openAlert(index) {
   });
 }
 
+/* Every alert is loaded; rows are drawn in steps while scrolling. */
+function moreRows() {
+  if (!$('#panel-alerts').hidden && (S.shown || 0) < S.alerts.length && window.innerHeight + window.scrollY > document.documentElement.scrollHeight - 600) {
+    S.shown += 200;
+    renderAlerts();
+  }
+}
+
 async function loadHistory() {
   try {
-    const params = new URLSearchParams({ limit: '500' });
+    const params = new URLSearchParams({ limit: '5000' });
     if ($('#severityFilter').value) params.set('severity', $('#severityFilter').value);
     if ($('#statusFilter').value) params.set('status', $('#statusFilter').value);
     const data = await api(`/api/alerts/history?${params}`);
     S.alerts = data.alerts;
+    S.shown = S.shown || 200;
     S.total = data.overview.total;
     const live = data.overview;
     $('#countAlerts').textContent = live.by_status.new ? `${live.by_status.new} new` : (live.total ? String(live.total) : '');
@@ -381,6 +390,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#fromLibrary').addEventListener('click', () => { closeEditor(); openTemplates(); });
   $('#ruleForm').addEventListener('submit', submitRule);
   $('#addCondition').addEventListener('click', () => $('#conditionsList').append(conditionRow({})));
+  window.addEventListener('scroll', moreRows, { passive: true });
   $('#severityFilter').addEventListener('change', loadHistory);
   $('#statusFilter').addEventListener('change', loadHistory);
     $('#archiveAll').addEventListener('click', () => archiveAlerts(null));

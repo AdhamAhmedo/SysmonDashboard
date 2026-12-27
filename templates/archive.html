@@ -9,7 +9,7 @@
     <button class="button button-secondary button-small" id="newArchive" type="button">+ New archive</button>
   </div>
 </section>
-<section class="panel">
+<section class="panel fill-panel">
   <nav class="archive-path" id="archivePath" aria-label="Archive location"></nav>
   <div class="archive-tiles" id="archiveTiles"></div>
   <div class="filter-toolbar tight" id="archiveBar" hidden>
@@ -24,5 +24,6 @@
       <tbody id="archiveRows"></tbody></table>
   </div>
 </section>
+{% include "partials/event_drawer.html" %}
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/archive_dialog.js') }}"></script><script src="{{ url_for('static', filename='js/archive.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/event_detail.js') }}"></script><script src="{{ url_for('static', filename='js/archive_dialog.js') }}"></script><script src="{{ url_for('static', filename='js/archive.js') }}"></script>{% endblock %}

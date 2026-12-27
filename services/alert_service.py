@@ -449,7 +449,7 @@ def _read_archive(limit=1000):
             items.append(json.loads(line))
         except ValueError:
             continue
-        if len(items) >= limit:
+        if limit and len(items) >= limit:
             break
     return items
 
@@ -636,7 +636,7 @@ def get_alert(alert_id):
         try:
             return _find_alert(history if isinstance(history, list) else [], alert_id)
         except LookupError:
-            return _find_alert(_read_archive(MAX_HISTORY * 4), alert_id)
+            return _find_alert(_read_archive(None), alert_id)
 
 
 def update_alert(alert_id, status=None, note=None):
@@ -794,7 +794,7 @@ def export_rows(include_archive=False):
         live = _read_json(paths.ALERT_HISTORY_FILE, [])
     rows = [_public(a) for a in (live if isinstance(live, list) else [])]
     if include_archive:
-        rows += [_public(a) for a in reversed(_read_archive(MAX_HISTORY * 4))]
+        rows += [_public(a) for a in reversed(_read_archive(None))]
     return rows
 
 

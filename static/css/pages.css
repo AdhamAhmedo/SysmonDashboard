@@ -870,3 +870,8 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 #eventTimeline { position: relative; }
 .chart-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #f5be46; pointer-events: none; }
 .archive-path > * + *::before { content: "›"; margin-right: 8px; color: var(--muted); }
+
+/* Alerts and Archive: the panel fills the screen; the alert count sits in its lower corner. */
+.compact-page .fill-panel:not([hidden]) { display: flex; flex-direction: column; min-height: calc(100dvh - 140px); }
+.compact-page .page-content:has(.fill-panel) { padding-bottom: 6px; }
+.corner-count { margin-top: auto; padding: 6px 10px; text-align: right; color: var(--muted); font-size: 11px; }

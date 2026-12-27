@@ -1,8 +1,8 @@
 'use strict';
 
-const V = { folder: '', folders: [], alerts: [], selected: new Set() };
+const V = { folder: '', folders: [], alerts: [], selected: new Set(), shown: 200 };
 
-function open(folder) { V.folder = folder; V.selected.clear(); history.replaceState(null, '', folder === null ? location.pathname : `#${folder || 'unsorted'}`); load(); }
+function open(folder) { V.folder = folder; V.selected.clear(); V.shown = 200; history.replaceState(null, '', folder === null ? location.pathname : `#${folder || 'unsorted'}`); load(); }
 
 async function act(body) {
   try { await archivePost(body); V.selected.clear(); } catch (error) { toast(friendly(error), 'error'); }
@@ -29,7 +29,7 @@ function folderActions(folder, empty) {
 function renameFolder(folder) {
   const dialog = h('dialog', { class: 'modal', 'aria-labelledby': 'renameTitle' });
   const close = () => { dialog.close(); dialog.remove(); };
-  const name = h('input', { class: 'text-control', id: 'renameName', maxlength: '80', value: folder.name, 'aria-labelledby': 'renameTitle' });
+  const name = h('input', { onFocus: (e) => e.target.select(), class: 'text-control', id: 'renameName', maxlength: '80', value: folder.name, 'aria-labelledby': 'renameTitle' });
   dialog.append(h('h2', { id: 'renameTitle' }, 'Rename archive'), name, h('div', { class: 'editor-actions' },
     h('button', { class: 'button button-secondary', type: 'button', onClick: close }, 'Cancel'),
     h('button', { class: 'button button-primary', type: 'button', id: 'renameOk', onClick: () => { close(); act({ action: 'rename', id: folder.id, name: name.value }); } }, 'Rename')));
@@ -47,9 +47,18 @@ function marks() {
   $('#archiveCount').textContent = V.selected.size ? `${V.selected.size} selected` : `${formatNumber(V.alerts.length)} alerts`;
 }
 
+function openArchived(index) {
+  EventDetail.open({
+    items: V.alerts.map((a) => ({ id: a.event_id, alert_id: a.id, record_id: a.record_id, source: a.channel })), index,
+    load: async (item) => { const data = await api(`/api/alert/${item.alert_id}/event`); if (data.alert) data.alert.archived = true; return data; },
+    onAlertChanged: () => load(),
+  });
+}
+
 function draw(data) {
   V.folders = data.folders;
   V.alerts = data.alerts;
+  V.unsorted = data.unsorted;
   const top = V.folder === null;
   const here = V.folders.find((f) => f.id === V.folder);
   const crumbs = [];
@@ -64,7 +73,10 @@ function draw(data) {
   $('#archiveTiles').replaceChildren(...(tiles.length || !top ? tiles : [h('div', { class: 'empty-state' }, 'No archives.')]));
   $('#archiveBar').hidden = top;
   $('.table-wrap').hidden = top;
-  $('#archiveRows').replaceChildren(...V.alerts.map((a) => h('tr', null,
+  $('#archiveRows').replaceChildren(...V.alerts.slice(0, V.shown).map((a, index) => h('tr', { class: 'clickable-row', tabindex: '0',
+    'aria-label': `${a.severity} alert: ${a.rule_name}. Press Enter to open the event.`,
+    onClick: (e) => { if (!e.target.closest('input, a')) openArchived(index); },
+    onKeydown: (e) => { if (e.key === 'Enter' && e.target.tagName === 'TR') openArchived(index); } },
     h('td', null, h('input', { type: 'checkbox', 'aria-label': `Select ${a.rule_name}`, checked: V.selected.has(a.id),
       onChange: (e) => { if (e.target.checked) V.selected.add(a.id); else V.selected.delete(a.id); marks(); } })),
     h('td', null, new Date(a.event_time || a.time || a.created_at).toLocaleString()),
@@ -83,7 +95,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const hash = location.hash.slice(1);
   V.folder = hash ? (hash === 'unsorted' ? '' : hash) : null;
   $('#newArchive').addEventListener('click', async () => {
-    const dialogDone = await chooseArchive({ title: 'New archive', allowNew: true });
+    const dialogDone = await chooseArchive({ title: 'New archive', onlyNew: true });
     if (dialogDone !== null) load();
   });
   $('#selectArchived').addEventListener('change', (e) => { V.selected = new Set(e.target.checked ? V.alerts.map((a) => a.id) : []); draw({ folders: V.folders, alerts: V.alerts }); });
@@ -97,5 +109,11 @@ document.addEventListener('DOMContentLoaded', () => {
     try { await api('/api/alerts/delete', { method: 'POST', body: { ids: [...V.selected] } }); V.selected.clear(); } catch (error) { toast(friendly(error), 'error'); }
     load();
   });
+  window.addEventListener('scroll', () => {
+    if (V.shown < V.alerts.length && window.innerHeight + window.scrollY > document.documentElement.scrollHeight - 600) {
+      V.shown += 200;
+      draw({ folders: V.folders, alerts: V.alerts, unsorted: V.unsorted });
+    }
+  }, { passive: true });
   load();
 });

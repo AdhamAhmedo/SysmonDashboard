@@ -43,7 +43,7 @@
   <button class="tab" role="tab" type="button" id="tab-rules" data-panel="rules" aria-selected="false">Rules <span class="count" id="countRules"></span></button>
 </div>
 
-<section class="panel" id="panel-alerts" role="tabpanel" aria-labelledby="tab-alerts">
+<section class="panel fill-panel" id="panel-alerts" role="tabpanel" aria-labelledby="tab-alerts">
   <div class="filter-toolbar tight">
     <label class="sr-only" for="severityFilter">Severity</label>
     <select class="select-control" id="severityFilter"><option value="">All severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
@@ -61,12 +61,12 @@
     </span>
     <button class="button button-secondary button-small" id="archiveAll" type="button">Archive all…</button>
   </div>
-  <div class="result-line"><span id="historySummary" role="status">Loading…</span></div>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Alerts table">
     <table><caption class="sr-only">Alerts, newest event first</caption>
       <thead><tr><th scope="col"><input type="checkbox" id="selectAll" aria-label="Select all alerts"></th><th scope="col" class="row-number">#</th><th scope="col">EVENT TIME</th><th scope="col">SEVERITY</th><th scope="col">STATUS</th><th scope="col">RULE</th><th scope="col">WHAT HAPPENED</th></tr></thead>
       <tbody id="historyRows"><tr><td colspan="7" class="empty-cell">Loading…</td></tr></tbody></table>
   </div>
+  <div class="corner-count"><span id="historySummary" role="status">Loading…</span></div>
 </section>
 
 <div id="panel-rules" role="tabpanel" aria-labelledby="tab-rules" hidden>

@@ -864,3 +864,9 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 .number-toggle[aria-pressed="true"] { color: #8ab8ff; }
 /* wide screens: the chart's drag handle shares the row of the chart controls */
 @media (min-width: 1100px) { #chartGrip { width: 90px; margin: -20px auto 4px; position: relative; z-index: 2; } }
+
+.event-table tr.is-marked td { background: rgba(245,190,70,.26); }
+.event-table tr.is-marked td:first-child { box-shadow: inset 3px 0 0 #f5be46; }
+#eventTimeline { position: relative; }
+.chart-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #f5be46; pointer-events: none; }
+.archive-path > * + *::before { content: "›"; margin-right: 8px; color: var(--muted); }

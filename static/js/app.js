@@ -458,3 +458,6 @@ window.addEventListener('resize', () => document.querySelectorAll('.menu-popover
   document.addEventListener('pointerout', (e) => { if (owner && !owner.contains(e.relatedTarget)) hide(); });
   ['pointerdown', 'keydown', 'scroll'].forEach((type) => document.addEventListener(type, hide, true));
 })();
+
+/* A name field that already has text: it is selected, ready to be replaced. */
+document.addEventListener('focusin', (e) => { if (e.target.matches?.('#archiveName, #renameName')) e.target.select(); });

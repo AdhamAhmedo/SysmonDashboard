@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.17.5 - 2026-12-27
+
+Opened alerts stand out, and a cleaner Alerts page.
+
+### Changed
+- **Open in Events:** The alert’s row is highlighted and its moment is marked on the chart.
+- **Alerts Page:** No large title. **Open archive** is in the **⋯** menu. **Archive all** shows after selecting all.
+- **Rule Library:** Reached from **New rule**, under **From library**.
+- **Archive:** A clearer **Back** button and location path. Actions show only when something is selected.
+
 ## 2.17.4 - 2026-12-27
 
 Chart clicks, tooltips and row numbers.

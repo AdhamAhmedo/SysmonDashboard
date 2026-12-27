@@ -17,7 +17,6 @@ function showTab(name) {
   $('#checkWrap').hidden = !onAlerts;
   $('#moreAlerts').hidden = !onAlerts;
   $('#moreRules').hidden = onAlerts;
-  $('#addFromTemplate').hidden = onAlerts;
   $('#newRule').hidden = onAlerts;
   if (name === 'alerts') loadHistory();
   history.replaceState(null, '', name === 'alerts' ? location.pathname : `#${name}`);
@@ -72,7 +71,7 @@ function renderRules() {
           h('span', { class: 'switch-track', 'aria-hidden': 'true' })),
         h('button', { class: 'button button-secondary button-small', type: 'button', onClick: () => openEditor(index) }, 'Edit'),
         h('button', { class: 'button button-ghost button-small', type: 'button', onClick: () => deleteRule(index) }, 'Delete')));
-  }) : [h('div', { class: 'empty-state' }, 'No rules yet. Use “Rule library…” for ready-made rules, or “+ New rule”.')];
+  }) : [h('div', { class: 'empty-state' }, 'No rules yet. Use “+ New rule”; ready-made rules are under “From library…”.')];
   $('#rulesList').replaceChildren(...items);
 }
 
@@ -214,10 +213,10 @@ function openTemplates() {
 /* ---------- alerts ---------- */
 function applyBulkBar() {
   $('#selectAll').hidden = !S.alerts.length;
-  $('#archiveAll').hidden = !S.alerts.length;
   $('#bulkBar').hidden = S.selected.size === 0;
   $('#bulkCount').textContent = `${S.selected.size} selected`;
   $('#selectAll').checked = S.alerts.length > 0 && S.alerts.every((a) => S.selected.has(a.id));
+  $('#archiveAll').hidden = !$('#selectAll').checked;      // offered only after Select all
 }
 
 const statusChip = (status) => h('span', { class: `status-chip ${status}` }, status);
@@ -375,7 +374,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $$('#checkMenu [data-scan]').forEach((b) => b.addEventListener('click', () => scan(Number(b.dataset.scan), $('#checkButton'))));
   ['alerts', 'rules'].forEach((k) => $(`#tab-${k}`).addEventListener('click', () => showTab(k)));
   $('#newRule').addEventListener('click', () => openEditor(-1));
-  $('#addFromTemplate').addEventListener('click', openTemplates);
+
   $('#showDeleted').addEventListener('click', () => { $('#moreMenu').hidden = true; $('#moreButton').setAttribute('aria-expanded', 'false'); showTab('library'); });
   $('#backToRules').addEventListener('click', () => showTab('rules'));
   $('#cancelRule').addEventListener('click', closeEditor);

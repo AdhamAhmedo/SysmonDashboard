@@ -406,6 +406,7 @@ function eventRow(event, number, columns, colors, open) {
   const row = h('tr', { tabindex: '0', class: 'clickable-row', 'aria-label': `${windowsOn() ? `${event.source ? event.log : 'Sysmon'}: ` : ''}${typeName(event)} at ${formatTime(event.time)}. Press Enter for details.` },
     h('td', { class: 'row-number' }, formatNumber(number)), columns.map((c) => cellFor(c, event)));
   if (colors.use) row.classList.add('src-row', `c-${event.source ? colors.windows : colors.sysmon}`);
+  if (state.marked && String(event.record_id) === state.marked.record && event.time === state.marked.time) row.classList.add('is-marked');
   if (event.paint) { row.classList.add(event.paint.style === 'text' ? 'painted-text' : 'painted-row'); row.style.setProperty('--paint', event.paint.color); }
   if (colors.use && colors.tint) row.classList.add('tinted');
   if (colors.use && colors.marker) row.classList.add('marked');
@@ -732,6 +733,7 @@ async function openFromUrl(params) {
       const data = await api(`/api/alert/${alertId}/event`);
       if (data.event) {   // show the events around the alert, then the alert's own event
         $('#timeMode').value = 'around'; $('#atTime').value = toLocalInput(parseTime(data.event.time) || new Date()); $('#atTol').value = '300';
+        state.marked = { record: String(data.event.record_id), time: data.event.time };
         showTimeInputs(); openTimeBox(false); syncUrl(); state.applied = readFilters(); history.replaceState(null, '', `${location.pathname}${location.search}`);
         state.cursors = [null]; state.page = 0; loadPage(); loadTimeline(); loadMatches();
       }
@@ -773,7 +775,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupChartControls();
   let width = innerWidth;       // a new width needs a different number of bars
   addEventListener('resize', debounce(() => { if (innerWidth !== width) { width = innerWidth; loadTimeline(); } }, 300));
-  $('#resetFilters').addEventListener('click', () => { chartRange = null; $('#filterForm').reset(); writeFilters({}); startOver(); });
+  $('#resetFilters').addEventListener('click', () => { state.marked = null; chartRange = null; $('#filterForm').reset(); writeFilters({}); startOver(); });
   $('#refreshEvents').addEventListener('click', startOver);
   $('#olderPage').addEventListener('click', goOlder);
   $('#newerPage').addEventListener('click', goNewer);

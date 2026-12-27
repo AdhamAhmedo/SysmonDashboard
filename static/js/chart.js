@@ -222,6 +222,13 @@ async function loadTimeline(moving = false) {
       const origin = Date.parse(data.bars[0].start);
       chart.bars = data.bars; chart.width = data.bucket_seconds;
       chart.domain = { from: origin, to: origin + data.bars.length * data.bucket_seconds * 1000 };
+      // the moment of the alert that was opened here
+      const moment = state.marked ? Date.parse(state.marked.time) : NaN;
+      if (moment >= chart.domain.from && moment <= chart.domain.to) {
+        const line = h('span', { class: 'chart-mark', 'aria-hidden': 'true' });
+        line.style.left = `${((moment - chart.domain.from) * 100) / (chart.domain.to - chart.domain.from)}%`;
+        chart.append(line);
+      }
       $('#timelineNote').className = data.total ? 'sr-only' : 'chart-message';
       $('#timelineNote').textContent = data.total
         ? `Each bar is ${spanText(data.bucket_seconds * 1000)}. Click a bar, or drag across several, to show those events. ${formatNumber(data.total)} events shown in the chart.`

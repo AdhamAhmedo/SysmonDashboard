@@ -39,6 +39,7 @@ function renameFolder(folder) {
 }
 
 function marks() {
+  ['#moveAlerts', '#restoreAlerts', '#deleteAlerts'].forEach((id) => { $(id).hidden = !V.selected.size; });
   $('#moveAlerts').disabled = !V.selected.size;
   $('#restoreAlerts').disabled = !V.selected.size;
   $('#deleteAlerts').disabled = !V.selected.size;

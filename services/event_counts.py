@@ -161,7 +161,7 @@ WIDTHS = (1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 
           86400, 172800, 604800, 1209600, 2592000, 7776000, 31536000)
 
 
-def timeline(sources, start=None, end=None, types=None, buckets=120, budget=None, refresh=True, offset=None, clamp=False):
+def timeline(sources, start=None, end=None, types=None, buckets=120, budget=None, refresh=True, offset=None, clamp=False, align=()):
     """Events over time, per log. Without ``start`` / ``end``: from the first event to the last.
 
     ``types`` (Sysmon event numbers) narrows Sysmon only, as it does in the event list.
@@ -212,6 +212,10 @@ def timeline(sources, start=None, end=None, types=None, buckets=120, budget=None
     origin = first
     if offset is not None:
         width = next((w for w in WIDTHS if w >= span / buckets), WIDTHS[-1])
+        # Bars must start and end where the selection does, so prefer a width that cuts exactly there.
+        if align and any((edge + offset) % width for edge in align):
+            fitting = [w for w in WIDTHS if w < width and span / w <= buckets * 2 and not any((edge + offset) % w for edge in align)]
+            width = max(fitting, default=width)
         origin = (first + offset) // width * width - offset
     size = (max(1, -int(-(last - origin) // width)) if high is not None else int((last - origin) // width) + 1)
     bars = [{"start": iso(origin + i * width), "counts": {}} for i in range(size)]

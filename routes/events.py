@@ -118,10 +118,12 @@ def events_timeline():
         until = datetime.now(timezone.utc)
     buckets = parse_int(request.args.get("buckets"), "buckets", 120, 10, 400)
     offset = parse_int(request.args.get("offset"), "offset", None, -86400, 86400)
+    edges = [int(v) for v in request.args.get("align", "").split(",")[:2] if v.isascii() and v.isdigit() and len(v) <= 12]
     return jsonify({"success": True, **event_counts.timeline(_sources(), start=since, end=until, types=ids,
                                                              buckets=buckets, offset=offset,
                                                              refresh=request.args.get("counted") != "1",
-                                                             clamp=request.args.get("clamp") == "1")})
+                                                             clamp=request.args.get("clamp") == "1",
+                                                             align=edges)})
 
 
 @events_bp.route("/api/events/summary")

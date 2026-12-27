@@ -371,13 +371,13 @@ function cellFor(column, event) {
     case 'time': return h('td', { class: 'event-time', title: formatTime(event.time) }, shortTime(event.time));
     case 'log': return h('td', { class: 'nowrap' }, h('span', { class: `badge source-badge ${event.source ? 'is-windows' : ''} c-${event.source ? rowColors().windows : rowColors().sysmon}` }, event.source ? event.log : 'Sysmon'));
     case 'type': return h('td', { class: 'nowrap' }, h('span', { class: 'event-id' }, event.id), ' ', h('span', { class: 'type-name' }, typeName(event)));
-    case 'process': return h('td', { class: 'nowrap' }, event.process || '—');
-    case 'user': return h('td', { class: 'nowrap' }, event.user || '—');
-    case 'src': return h('td', { class: 'nowrap mono-cell' }, event.src || '—');
-    case 'dst': return h('td', { class: 'nowrap mono-cell' }, event.dst || '—');
-    case 'proto': return h('td', { class: 'nowrap' }, event.proto || '—');
+    case 'process': return h('td', { class: 'nowrap' }, event.process || blank());
+    case 'user': return h('td', { class: 'nowrap' }, event.user || blank());
+    case 'src': return h('td', { class: 'nowrap mono-cell' }, event.src || blank());
+    case 'dst': return h('td', { class: 'nowrap mono-cell' }, event.dst || blank());
+    case 'proto': return h('td', { class: 'nowrap' }, event.proto || blank());
     default: {
-      const text = column.field ? (event.extra?.[column.field] || '—') : event.details;
+      const text = column.field ? (event.extra?.[column.field] || blank()) : event.details;
       return h('td', { class: column.field ? 'field-cell' : 'event-summary-cell', title: text }, text);
     }
   }
@@ -394,6 +394,8 @@ function emptyText() {
   if ($('#searchInput').value || hasNarrowFilters()) return 'No events match these filters.';
   return currentView() === 'sysmon' ? 'No events yet. If Sysmon is installed, use the computer for a moment and press Refresh.' : 'No events in the chosen logs.';
 }
+
+const blank = () => h('span', { class: 'muted' }, 'empty');
 
 function eventRow(event, number, columns, colors, open) {
   const row = h('tr', { tabindex: '0', class: 'clickable-row', 'aria-label': `${windowsOn() ? `${event.source ? event.log : 'Sysmon'}: ` : ''}${typeName(event)} at ${formatTime(event.time)}. Press Enter for details.` },
@@ -435,7 +437,7 @@ function renderMeta(searching = false) {
   state.searching = searching;
   renderCount();
   renderStatus();
-  $('#pageInfo').textContent = `Page ${state.page + 1}`;
+  showPageNumber(searching);
   $('#newerPage').disabled = state.page === 0 || searching;
   $('#olderPage').disabled = !state.more || searching;
   $('.pagination-controls').hidden = scrollMode();
@@ -530,6 +532,24 @@ function findPlace(f, row, anchor) {
   params.set('row', String(row));
   if (anchor) params.set('anchor', JSON.stringify(anchor));
   return api(`/api/events/place?${params}`);
+}
+
+/* "Page 3": the number is edited in place; Enter goes there, Escape or leaving puts it back. */
+function showPageNumber(busy) {
+  const current = String(state.page + 1);
+  const number = h('span', { id: 'pageNumber', class: 'page-number', contenteditable: busy ? 'false' : 'true', role: 'textbox',
+    inputmode: 'numeric', spellcheck: 'false', 'aria-label': 'Page number' }, current);
+  number.addEventListener('input', () => { if (/\D/.test(number.textContent) || number.textContent.length > 6) number.textContent = number.textContent.replace(/\D/g, '').slice(0, 6); });
+  number.addEventListener('blur', () => { number.textContent = current; });
+  number.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') number.blur();
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const page = Number(number.textContent);
+    number.blur();
+    if (page >= 1 && page !== Number(current)) goToRow((page - 1) * Number(readFilters().size) + 1);
+  });
+  $('#pageInfo').replaceChildren('Page ', number);
 }
 
 async function goToRow(wanted) {
@@ -681,6 +701,7 @@ function setupChartResize() {
     return height;
   };
   set(stored('eventChartHeight', 52));
+  grip.addEventListener('dblclick', () => $('#chartToggle').click());
   grip.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
     e.preventDefault();

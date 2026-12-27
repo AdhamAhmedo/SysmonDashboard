@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.17.2 - 2026-12-27
+
+Chart selection and small Events fixes.
+
+### Fixed
+- **Chart Selection:** The bars now line up with the selected hours.
+
+### Changed
+- **Pages:** **Previous** and **Next**, and you can type a page number where it is shown.
+- **Empty Values:** The list shows **empty** instead of a line.
+- **Chart:** Double-click the drag handle to hide the chart.
+
 ## 2.17.1 - 2026-12-27
 
 Small fixes.

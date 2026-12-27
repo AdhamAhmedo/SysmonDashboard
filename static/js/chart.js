@@ -189,6 +189,7 @@ async function loadTimeline(moving = false) {
     if (view) { params.set('from', new Date(view.from).toISOString()); params.set('to', new Date(view.to).toISOString()); }
     params.set('buckets', String(Math.max(12, Math.min(120, Math.round((chart.clientWidth || 720) / 18)))));
     params.set('offset', String(-new Date().getTimezoneOffset() * 60));
+    if (sel) params.set('align', [sel.from, sel.to].filter((t) => t !== null).map((t) => Math.round(t / 1000)).join(','));
     if (moving === true) params.set('counted', '1');       // only the view moved: no need to read the logs again
     return api(`/api/events/timeline?${params}`);
   };

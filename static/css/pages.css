@@ -845,3 +845,6 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 .color-rule .color-filter, .color-tools .text-control { flex: 1; min-width: 160px; }
 #eventRows tr.painted-row td { background: color-mix(in srgb, var(--paint) 22%, transparent); }
 #eventRows tr.painted-text td, #eventRows tr.painted-text td * { color: var(--paint); }
+
+.page-number { display: inline-block; min-width: 1ch; padding: 0 2px; border-radius: 4px; cursor: text; }
+.page-number:focus { background: rgba(75,145,255,.18); }

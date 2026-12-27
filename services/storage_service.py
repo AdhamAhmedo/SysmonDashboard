@@ -38,7 +38,7 @@ def _paths(key):
         "versions": [data / "versions", data / "previous_version"],
         # a prepared update that waits for a restart must stay whole
         "downloads": [] if (updates / "pending.json").exists() else [updates / "download", updates / "staging", updates / "healthcheck"],
-        "settings": [paths.LOG_SOURCES_FILE, paths.ALERT_SETTINGS_FILE, updates / "settings.json"],
+        "settings": [paths.LOG_SOURCES_FILE, paths.ALERT_SETTINGS_FILE, updates / "settings.json", data / "color_rules.json"],
     }.get(key, [])
 
 

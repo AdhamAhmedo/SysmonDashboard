@@ -322,6 +322,11 @@ def to_list_item(event, fields=()):
     return item
 
 
+def _painted(events, items):
+    from services import color_rules      # imported here: color_rules uses this module's search
+    return color_rules.painted(events, items)
+
+
 # ------------------------------------------------------------------- searching
 
 def _haystack(event):
@@ -394,7 +399,7 @@ def search_events(ids=None, text=None, since=None, before=None, limit=100, scan_
     elif capped:
         next_cursor = cursor
     return {
-        "events": [to_list_item(e, fields) for e in matches[:limit]],
+        "events": _painted(matches[:limit], [to_list_item(e, fields) for e in matches[:limit]]),
         "next_cursor": next_cursor,
         "more": bool(more),
         "scanned": scanned,

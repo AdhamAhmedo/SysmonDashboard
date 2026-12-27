@@ -7,6 +7,7 @@
   <nav class="settings-nav" aria-label="Settings categories">
     <a href="#general">General</a>
     <a href="#logs">Logs</a>
+    <a href="#colors">Colors</a>
     <a href="#storage">Storage</a>
     <a href="#filters">Filters</a>
     <a href="#help">Help</a>
@@ -51,6 +52,22 @@
       </div>
     </details>
   </section>
+    </div>
+
+    <div class="settings-section" id="colors" data-section="colors" hidden>
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Event colors</h2><p class="muted">The first matching rule wins. Filters are written as in the search box.</p></div></div>
+        <div id="colorList"></div>
+        <div class="color-tools">
+          <input class="text-control" id="colorNew" maxlength="500" placeholder="id == 3" aria-label="New filter">
+          <button class="button button-primary button-small" id="colorAdd" type="button">Add</button>
+        </div>
+        <div class="color-tools">
+          <button class="button button-secondary button-small" id="colorExamples" type="button">Add examples</button>
+          <button class="button button-secondary button-small" id="colorExport" type="button">Export</button>
+          <label class="button button-secondary button-small">Import…<input class="sr-only" id="colorImport" type="file" accept=".json,application/json"></label>
+        </div>
+      </section>
     </div>
 
     <div class="settings-section" id="storage" data-section="storage" hidden>
@@ -163,4 +180,4 @@
   </div>
 </dialog>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/storage.js') }}"></script><script src="{{ url_for('static', filename='js/sources.js') }}"></script><script src="{{ url_for('static', filename='js/versions.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/colors.js') }}"></script><script src="{{ url_for('static', filename='js/storage.js') }}"></script><script src="{{ url_for('static', filename='js/sources.js') }}"></script><script src="{{ url_for('static', filename='js/versions.js') }}"></script>{% endblock %}

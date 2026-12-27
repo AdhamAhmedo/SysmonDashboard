@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.17.0 - 2026-12-27
+
+Color the events that matter to you.
+
+### Added
+- **Event Colors:** **Settings, Colors**. A rule is a filter, a color, and **Row** or **Text**. The first match wins.
+- **Examples, Export and Import:** Start from a few examples, or move your rules to another computer.
+
 ## 2.16.0 - 2026-12-27
 
 See and clean what the dashboard stores.

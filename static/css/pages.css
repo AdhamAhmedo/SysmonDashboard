@@ -839,3 +839,9 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 .storage-row small { display: block; }
 .storage-key { width: 10px; height: 10px; border-radius: 3px; }
 @media (max-width: 640px) { .storage-layout { grid-template-columns: minmax(0, 1fr); } #storageChart { max-width: 160px; } }
+
+/* color rules */
+.color-rule, .color-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.color-rule .color-filter, .color-tools .text-control { flex: 1; min-width: 160px; }
+#eventRows tr.painted-row td { background: color-mix(in srgb, var(--paint) 22%, transparent); }
+#eventRows tr.painted-text td, #eventRows tr.painted-text td * { color: var(--paint); }

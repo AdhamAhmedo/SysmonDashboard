@@ -118,7 +118,7 @@ def search(sources, text=None, since=None, until=None, limit=100, cursor=None, t
     # A log not reached yet keeps its place too, so reading this position again gives the same events.
     for source, head in heads.items():
         position.setdefault(source, head + 1)
-    return {"events": [events.to_list_item(e, fields) for e in matches], "next_cursor": position if more else None,
+    return {"events": events._painted(matches, [events.to_list_item(e, fields) for e in matches]), "next_cursor": position if more else None,
             "more": more, "scanned": scanned, "scan_capped": capped, "problems": problems,
             "highlight": highlight}
 

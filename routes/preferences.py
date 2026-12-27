@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, render_template, request
 
 from routes.common import api
-from services import storage_service
+from services import color_rules, storage_service
 from services import sysmon_schema
 from utils import cache
 
@@ -30,3 +30,16 @@ def storage_delete():
     deleted = storage_service.delete([str(k) for k in keys] if isinstance(keys, list) else [], body.get("word"))
     cache.clear_cache()
     return jsonify({"success": True, "deleted": deleted})
+
+
+@preferences_bp.route("/api/colors", methods=["GET"])
+@api
+def colors():
+    return jsonify({"success": True, "rules": color_rules.load()})
+
+
+@preferences_bp.route("/api/colors", methods=["PUT"])
+@api
+def colors_save():
+    body = request.get_json(silent=True) or {}
+    return jsonify({"success": True, "rules": color_rules.save(body.get("rules"))})

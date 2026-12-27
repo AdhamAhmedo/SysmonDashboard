@@ -6,7 +6,7 @@
   <div><h1>Alerts</h1></div>
   <div class="heading-actions">
     <div class="monitor-chip" id="monitorStatus" role="note" tabindex="0" title="Checking the background monitor…">Checking…</div>
-    <div class="menu-wrap">
+    <div class="menu-wrap" id="checkWrap">
       <button class="button button-secondary button-small" id="checkButton" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="checkMenu">Check past events ▾</button>
       <div class="menu-popover" id="checkMenu" hidden>
         <button class="menu-item" type="button" data-scan="500">Latest 500 events</button>
@@ -15,20 +15,24 @@
         <button class="menu-item" type="button" data-scan="50000">Latest 50,000 events</button>
       </div>
     </div>
-    <button class="button button-primary button-small" id="newRule" type="button">+ New rule</button>
+    <button class="button button-secondary button-small" id="addFromTemplate" type="button" hidden>Rule library…</button>
+    <button class="button button-primary button-small" id="newRule" type="button" hidden>+ New rule</button>
     <div class="menu-wrap">
       <button class="menu-button" id="moreButton" type="button" aria-label="More actions" aria-haspopup="true" aria-expanded="false" aria-controls="moreMenu">⋯</button>
       <div class="menu-popover" id="moreMenu" hidden>
-        <small>Alerts</small>
+        <div id="moreAlerts">
         <a href="/api/alerts/export?format=csv&archive=true">Export alerts (CSV)</a>
         <a href="/api/alerts/export?format=json&archive=true">Export alerts (JSON)</a>
         <button class="menu-item" type="button" id="deleteArchive">Delete the archive permanently…</button>
-        <hr><small>Rules</small>
-        <a href="/api/alerts/rules/export">Export rules</a>
-        <label class="menu-item file-item">Import rules…<input id="importRules" type="file" accept=".json,application/json"></label>
         <hr>
         <label class="menu-check"><input type="checkbox" id="keepCopy"> Save a copy of the event with each alert</label>
         <small class="muted menu-note">Keeps the details after Windows removes old log events.</small>
+        </div>
+        <div id="moreRules" hidden>
+        <button class="menu-item" type="button" id="showDeleted">Deleted rules <span class="count" id="countLibrary"></span></button>
+        <a href="/api/alerts/rules/export">Export rules</a>
+        <label class="menu-item file-item">Import rules…<input id="importRules" type="file" accept=".json,application/json"></label>
+        </div>
       </div>
     </div>
   </div>
@@ -37,7 +41,6 @@
 <div class="tabs page-tabs" role="tablist" aria-label="Alerts sections">
   <button class="tab active" role="tab" type="button" id="tab-alerts" data-panel="alerts" aria-selected="true">Alerts <span class="count" id="countAlerts"></span></button>
   <button class="tab" role="tab" type="button" id="tab-rules" data-panel="rules" aria-selected="false">Rules <span class="count" id="countRules"></span></button>
-  <button class="tab" role="tab" type="button" id="tab-library" data-panel="library" aria-selected="false">Library <span class="count" id="countLibrary"></span></button>
 </div>
 
 <section class="panel" id="panel-alerts" role="tabpanel" aria-labelledby="tab-alerts">
@@ -68,8 +71,7 @@
 <div id="panel-rules" role="tabpanel" aria-labelledby="tab-rules" hidden>
   <div class="alerts-layout single">
     <section class="panel">
-      <div class="panel-heading"><div><h2>Your rules</h2><p class="muted" id="rulesSummary"></p></div>
-        <button class="button button-secondary" id="addFromTemplate" type="button">Rule library…</button></div>
+      <div class="panel-heading"><div><h2>Your rules</h2><p class="muted" id="rulesSummary"></p></div></div>
       <div class="rules-list" id="rulesList"></div>
     </section>
     <section class="panel" id="editorPanel" hidden>
@@ -116,8 +118,9 @@
   </div>
 </div>
 
-<section class="panel" id="panel-library" role="tabpanel" aria-labelledby="tab-library" hidden>
-  <div class="panel-heading"><div><h2>Library</h2><p class="muted">Rules you deleted stay here. Restore any of them.</p></div></div>
+<section class="panel" id="panel-library" aria-label="Deleted rules" hidden>
+  <div class="panel-heading"><div><h2>Deleted rules</h2></div>
+    <button class="button button-secondary button-small" id="backToRules" type="button">Back to rules</button></div>
   <div class="rules-list" id="libraryList"></div>
 </section>
 {% include "partials/event_drawer.html" %}

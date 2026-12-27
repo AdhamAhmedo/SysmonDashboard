@@ -49,7 +49,7 @@
         <li>A rule applies to <strong>Sysmon</strong>, <strong>Windows</strong> or both. The rule library has ready-made Windows rules; none is on until added. A rule can wait for a number of events within a time, for example many failed logons.</li>
         <li>Windows rules watch events from the time the rule is added. The Security log needs <em>Run as administrator</em>. <em>Save related events</em> is for Sysmon alerts only.</li>
         <li><strong>Archive</strong> moves alerts out of the list without deleting them. <strong>Export</strong> saves them as CSV or JSON.</li>
-        <li><strong>Rules:</strong> build your own or start from the ready-made library (grouped by topic, with MITRE ATT&amp;CK references). Deleted rules are kept in <em>Library</em> and can be restored. Rules can be exported and imported as a file.</li>
+        <li><strong>Rules:</strong> build your own or start from the ready-made library (grouped by topic, with MITRE ATT&amp;CK references). Deleted rules are kept under ⋯ on the Rules tab. They can be restored there. Rules can be exported and imported as a file.</li>
         <li>A rule can only fire if your Sysmon configuration records that event type.</li>
         <li>Matching ignores upper/lower case. A condition on a field the event does not have never matches. In “one of” and “contains any of”, separate values with <code>;</code>; put a value in “quotes” to keep its spaces.</li>
       </ul></section>
@@ -82,7 +82,7 @@
       </ul></section>
     <section id="faq" class="panel help-section"><h2>Questions and answers</h2>
       <details><summary>Why did events disappear from the log?</summary><p>The Windows Sysmon log has a maximum size. When it is full, Windows overwrites the oldest events. Busy event types fill it quickly. Alerts keep a saved copy of their event, so those stay.</p></details>
-      <details><summary>Does the dashboard delete anything?</summary><p>No. Archiving moves alerts to an archive file, and deleted rules go to the Library. Only the buttons marked “permanently” delete for good.</p></details>
+      <details><summary>Does the dashboard delete anything?</summary><p>No. Archiving moves alerts to an archive file, and deleted rules go to <strong>Deleted rules</strong> (Rules tab, ⋯). Only the buttons marked “permanently” delete for good.</p></details>
       <details><summary>Why is my search not finding a value I can see?</summary><p>Search looks at the event’s data (fields, program, addresses, times). Text you see in a sentence like “started, launched by …” is built from the data and may not be in it. Search for the value itself. If the log was overwritten, the event may no longer exist.</p></details>
       <details><summary>Why does the timeline only cover a few minutes?</summary><p>It shows the newest 5,000 events. On a busy computer that can be minutes. Zoom works inside the chosen period.</p></details>
       <details><summary>Why does an alert show “saved copy”?</summary><p>The event is no longer in the Windows log, or the record number was reused. The copy was saved when the alert was created.</p></details>

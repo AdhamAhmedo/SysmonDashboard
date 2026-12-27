@@ -7,12 +7,18 @@ const S = { rules: [], operators: [], schemaEvents: [], templates: [], categorie
 /* ---------- tabs ---------- */
 function showTab(name) {
   S.tab = name;
-  ['alerts', 'rules', 'library'].forEach((key) => {
-    const active = key === name;
+  const onAlerts = name === 'alerts';        // 'library' is the deleted rules view, inside the Rules tab
+  ['alerts', 'rules'].forEach((key) => {
+    const active = (key === 'alerts') === onAlerts;
     $(`#tab-${key}`).classList.toggle('active', active);
     $(`#tab-${key}`).setAttribute('aria-selected', String(active));
-    $(`#panel-${key}`).hidden = !active;
   });
+  ['alerts', 'rules', 'library'].forEach((key) => { $(`#panel-${key}`).hidden = key !== name; });
+  $('#checkWrap').hidden = !onAlerts;
+  $('#moreAlerts').hidden = !onAlerts;
+  $('#moreRules').hidden = onAlerts;
+  $('#addFromTemplate').hidden = onAlerts;
+  $('#newRule').hidden = onAlerts;
   if (name === 'alerts') loadHistory();
   history.replaceState(null, '', name === 'alerts' ? location.pathname : `#${name}`);
 }
@@ -77,9 +83,9 @@ async function toggleRule(index, enabled) {
 
 async function deleteRule(index) {
   const rule = S.rules[index];
-  const ok = await confirmAction({ title: 'Delete this rule?', message: `“${rule.name}” moves to the Library, where you can restore it. Alerts it already created are kept.`, confirmLabel: 'Delete rule', danger: true });
+  const ok = await confirmAction({ title: 'Delete this rule?', message: `“${rule.name}” moves to Deleted rules, where you can restore it. Alerts it already created are kept.`, confirmLabel: 'Delete rule', danger: true });
   if (!ok) return;
-  try { await saveRules(S.rules.filter((_, i) => i !== index), 'Rule moved to the Library.'); } catch (error) { toast(friendly(error), 'error'); }
+  try { await saveRules(S.rules.filter((_, i) => i !== index), 'Rule moved to Deleted rules.'); } catch (error) { toast(friendly(error), 'error'); }
 }
 
 /* ---------- rule editor ---------- */
@@ -203,6 +209,8 @@ function openTemplates() {
 
 /* ---------- alerts ---------- */
 function applyBulkBar() {
+  $('#selectAll').hidden = !S.alerts.length;
+  $('#archiveAll').hidden = !S.alerts.length || $('#showArchive').checked;
   $('#bulkBar').hidden = S.selected.size === 0;
   $('#bulkCount').textContent = `${S.selected.size} selected`;
   $('#selectAll').checked = S.alerts.length > 0 && S.alerts.every((a) => S.selected.has(a.id));
@@ -299,7 +307,7 @@ async function restoreFromLibrary(entry) {
 }
 
 async function removeFromLibrary(entry) {
-  if (!(await confirmAction({ title: 'Remove from the Library?', message: 'This copy of the rule will be deleted for good.', confirmLabel: 'Remove', danger: true }))) return;
+  if (!(await confirmAction({ title: 'Remove this deleted rule?', message: 'This copy of the rule will be deleted for good.', confirmLabel: 'Remove', danger: true }))) return;
   try { await api(`/api/alerts/library/${entry.lib_id}`, { method: 'DELETE' }); loadLibrary(); } catch (error) { toast(friendly(error), 'error'); }
 }
 
@@ -359,9 +367,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   bindMenu($('#checkButton'), $('#checkMenu'));
   bindMenu($('#moreButton'), $('#moreMenu'));
   $$('#checkMenu [data-scan]').forEach((b) => b.addEventListener('click', () => scan(Number(b.dataset.scan), $('#checkButton'))));
-  ['alerts', 'rules', 'library'].forEach((k) => $(`#tab-${k}`).addEventListener('click', () => showTab(k)));
+  ['alerts', 'rules'].forEach((k) => $(`#tab-${k}`).addEventListener('click', () => showTab(k)));
   $('#newRule').addEventListener('click', () => openEditor(-1));
   $('#addFromTemplate').addEventListener('click', openTemplates);
+  $('#showDeleted').addEventListener('click', () => { $('#moreMenu').hidden = true; $('#moreButton').setAttribute('aria-expanded', 'false'); showTab('library'); });
+  $('#backToRules').addEventListener('click', () => showTab('rules'));
   $('#cancelRule').addEventListener('click', closeEditor);
   $('#ruleForm').addEventListener('submit', submitRule);
   $('#addCondition').addEventListener('click', () => $('#conditionsList').append(conditionRow({})));
@@ -406,6 +416,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadMonitor();
   const hash = location.hash.slice(1);
   if (['rules', 'library'].includes(hash)) showTab(hash);
+  window.addEventListener('hashchange', () => { const to = location.hash.slice(1); showTab(['rules', 'library'].includes(to) ? to : 'alerts'); });
   // refresh quietly: never while something is open, selected or being typed
   setInterval(() => {
     if (!document.hidden && !EventDetail.isOpen() && !$('dialog[open]') && !S.selected.size) { loadMonitor(); loadHistory(); }     // the tab count stays current

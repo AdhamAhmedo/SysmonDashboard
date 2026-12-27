@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.14.1 - 2026-12-27
+
+A simpler Alerts page.
+
+### Changed
+- **Tabs:** **Alerts** and **Rules**. Each shows only its own buttons and menu items.
+- **Deleted Rules:** The Library tab is now **Deleted rules**, in the **⋯** menu on the Rules tab.
+- **Empty List:** The select box and **Archive all** are hidden when there are no alerts.
+
 ## 2.14.0 - 2026-12-27
 
 Saved searches as buttons, with folders.

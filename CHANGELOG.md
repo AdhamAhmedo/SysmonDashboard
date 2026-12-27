@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.17.1 - 2026-12-27
+
+Small fixes.
+
+### Fixed
+- **Menus:** A long menu, such as **Columns**, now fits the screen and scrolls inside.
+- **Settings:** **Start each new page at the top** shows only when **Pages** is chosen.
+
+### Changed
+- **Search Box:** The hover text is removed.
+
 ## 2.17.0 - 2026-12-27
 
 Color the events that matter to you.

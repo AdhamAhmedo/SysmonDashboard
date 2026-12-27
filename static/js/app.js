@@ -416,3 +416,13 @@ document.addEventListener('DOMContentLoaded', () => {
   refreshGlobalStatus();
   setInterval(refreshGlobalStatus, 60000);
 });
+
+/* A menu never reaches past the screen: it gets the room below its top edge and scrolls inside. */
+function fitMenu(menu) {
+  menu.style.maxHeight = '';
+  const top = menu.getBoundingClientRect().top;
+  if (!menu.hidden && top >= 0) menu.style.maxHeight = `${Math.max(120, window.innerHeight - top - 8)}px`;
+}
+new MutationObserver((changes) => changes.forEach((c) => { if (c.target.classList.contains('menu-popover')) fitMenu(c.target); }))
+  .observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+window.addEventListener('resize', () => document.querySelectorAll('.menu-popover:not([hidden])').forEach(fitMenu));

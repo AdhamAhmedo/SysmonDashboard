@@ -33,7 +33,9 @@
     paging.value = safeStorage((s) => s.getItem('eventPaging')) === 'scroll' ? 'scroll' : 'pages';
     top.checked = safeStorage((s) => s.getItem('eventPageTop')) !== 'off';
     const show = () => { top.disabled = paging.value === 'scroll'; };
-    paging.addEventListener('change', () => { safeStorage((s) => s.setItem('eventPaging', paging.value)); show(); });
+    const pageTopShown = () => { $('#pageTopRow').hidden = paging.value !== 'pages'; };
+    pageTopShown();
+    paging.addEventListener('change', () => { safeStorage((s) => s.setItem('eventPaging', paging.value)); show(); pageTopShown(); });
     top.addEventListener('change', () => safeStorage((s) => s.setItem('eventPageTop', top.checked ? 'on' : 'off')));
     show();
   }

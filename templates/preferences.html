@@ -7,6 +7,7 @@
   <nav class="settings-nav" aria-label="Settings categories">
     <a href="#general">General</a>
     <a href="#logs">Logs</a>
+    <a href="#storage">Storage</a>
     <a href="#filters">Filters</a>
     <a href="#help">Help</a>
     <a href="#about">About</a>
@@ -50,6 +51,20 @@
       </div>
     </details>
   </section>
+    </div>
+
+    <div class="settings-section" id="storage" data-section="storage" hidden>
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Storage</h2><p class="muted" id="storageTotal" role="status"></p></div></div>
+        <div class="storage-layout">
+          <svg id="storageChart" viewBox="0 0 42 42" role="img" aria-label="Storage use"><circle></circle></svg>
+          <div>
+            <label class="menu-check"><input type="checkbox" id="storageAll"> Select all</label>
+            <div id="storageList"></div>
+            <button class="button button-danger button-small" id="storageDelete" type="button" disabled>Delete selected…</button>
+          </div>
+        </div>
+      </section>
     </div>
 
     <div class="settings-section" id="filters" data-section="filters" hidden>
@@ -148,4 +163,4 @@
   </div>
 </dialog>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/sources.js') }}"></script><script src="{{ url_for('static', filename='js/versions.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/storage.js') }}"></script><script src="{{ url_for('static', filename='js/sources.js') }}"></script><script src="{{ url_for('static', filename='js/versions.js') }}"></script>{% endblock %}

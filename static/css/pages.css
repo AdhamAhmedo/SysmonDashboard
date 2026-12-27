@@ -832,3 +832,10 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 .archive-tile { border: 1px solid rgba(128, 150, 190, .28); border-radius: 10px; padding: 8px; }
 .archive-open { display: grid; gap: 2px; width: 100%; text-align: left; background: none; border: 0; color: inherit; cursor: pointer; font: inherit; overflow-wrap: anywhere; }
 .archive-actions { display: flex; gap: 4px; margin-top: 4px; }
+
+/* storage */
+.storage-layout { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.storage-row { display: grid; grid-template-columns: auto 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 0; }
+.storage-row small { display: block; }
+.storage-key { width: 10px; height: 10px; border-radius: 3px; }
+@media (max-width: 640px) { .storage-layout { grid-template-columns: minmax(0, 1fr); } #storageChart { max-width: 160px; } }

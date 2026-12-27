@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.16.0 - 2026-12-27
+
+See and clean what the dashboard stores.
+
+### Added
+- **Storage:** **Settings, Storage** shows the space used, with a circle chart.
+- **Delete:** Choose what to delete. Each item says what it affects. Deleting everything needs the word **DELETE**.
+
+### Good to Know
+- **Sysmon:** Storage does not change Sysmon or Windows logs.
+
 ## 2.15.0 - 2026-12-27
 
 A simpler Alerts page, now complete.

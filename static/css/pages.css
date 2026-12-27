@@ -848,3 +848,14 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 
 .page-number { display: inline-block; min-width: 1ch; padding: 0 2px; border-radius: 4px; cursor: text; }
 .page-number:focus { background: rgba(75,145,255,.18); }
+
+/* the Total box: a tidy box on the right */
+.events-footer .count-panel:not([hidden]) { left: auto; right: 10px; width: min(340px, calc(100% - 20px)); grid-template-columns: minmax(0, 1fr); max-height: min(60vh, 460px); }
+.drag-range { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 20; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: #0f1b2d; color: #e6eefa; font-size: 14px; white-space: nowrap; pointer-events: none; }
+.drag-range[hidden] { display: none; }
+*:has(> .drag-range) { position: relative; }
+/* event details: position controls beside the title */
+.drawer-header { gap: 10px; }
+.drawer-header h2 { flex: 1; min-width: 0; }
+.drawer-header .drawer-navigation { padding: 0; gap: 8px; }
+.drawer-header #closeDrawer { width: 28px; height: 28px; min-width: 28px; flex: none; }

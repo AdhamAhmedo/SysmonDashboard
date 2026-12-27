@@ -426,8 +426,10 @@ function renderTable() {
 }
 
 function showDetail(items, index) {
+  const found = ($('#matchCount').hidden ? $('#resultCount') : $('#matchCount')).textContent.match(/(?:Matching|Total) ([\d,]+)/);
+  const whole = !scrollMode() && items === state.events && found ? { base: state.offsets[state.page], total: Number(found[1].replace(/,/g, '')) } : null;
   EventDetail.open({
-    items, index, terms: state.highlight || parseTerms($('#searchInput').value),
+    whole, items, index, terms: state.highlight || parseTerms($('#searchInput').value),
     load: async (item) => { const data = await api(recordUrl(item)); return { event: data.event, source: 'live', alert: null }; },
   });
 }

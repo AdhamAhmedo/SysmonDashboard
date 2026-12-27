@@ -318,12 +318,24 @@ function setupChartDrag() {
   };
   const mark = (to) => $$('.timeline-bar', chart).forEach((bar, i) => bar.classList.toggle('is-picked',
     dragged !== null && to !== null && i >= Math.min(dragged, to) && i <= Math.max(dragged, to) && to !== dragged));
+  const tip = h('div', { class: 'drag-range', hidden: true, role: 'status' });
+  chart.parentNode.append(tip);
+  const describe = (to) => {
+    tip.hidden = to === null || to === dragged;
+    if (tip.hidden) return;
+    const from = new Date(chart.bars[Math.min(dragged, to)].start);
+    const end = new Date(Date.parse(chart.bars[Math.max(dragged, to)].start) + chart.width * 1000);
+    const sameDay = from.toDateString() === new Date(end - 1).toDateString();
+    const text = (d) => (chart.width >= 86400 ? dayLabel(d) : `${sameDay ? '' : `${dayLabel(d)} `}${clockLabel(d, chart.width < 60)}`);
+    tip.textContent = `${text(from)} – ${text(chart.width >= 86400 ? new Date(end - 1) : end)}`;
+  };
   chart.addEventListener('pointerdown', (e) => { if (e.button === 0) dragged = indexAt(e); });
-  chart.addEventListener('pointermove', (e) => { if (dragged !== null) mark(indexAt(e)); });
+  chart.addEventListener('pointermove', (e) => { if (dragged !== null) { const to = indexAt(e); mark(to); describe(to); } });
+  addEventListener('pointercancel', () => { tip.hidden = true; });
   addEventListener('pointerup', (e) => {
     if (dragged === null) return;
     const to = indexAt(e), from = dragged;
-    mark(null); dragged = null;
+    mark(null); dragged = null; tip.hidden = true;
     if (to === null || to === from) return;        // a plain click: the bar handles it
     const picked = $$('.timeline-bar', chart).slice(Math.min(from, to), Math.max(from, to) + 1);
     if (picked.every((bar) => bar.classList.contains('is-empty'))) return;

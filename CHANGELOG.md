@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.17.3 - 2026-12-27
+
+More Events fixes.
+
+### Changed
+- **Total Box:** A tidy box on the right. Click outside or press Escape to close it.
+- **Event Details:** **Previous** and **Next** are beside the title. With Pages, the position counts all listed events.
+- **Chart:** While you drag, a small message shows the selected range.
+
 ## 2.17.2 - 2026-12-27
 
 Chart selection and small Events fixes.

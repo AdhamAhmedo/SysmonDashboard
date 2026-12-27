@@ -296,7 +296,9 @@ const EventDetail = (() => {
     drawer.hidden = false;
     drawer.setAttribute('aria-hidden', 'false');
     requestAnimationFrame(() => { drawer.classList.add('open'); el('drawerBackdrop').classList.add('open'); });
-    el('drawerPosition').textContent = state.items.length > 1 ? `${state.index + 1} / ${state.items.length}` : '';
+    el('drawerPosition').textContent = state.whole && !state.back.length && state.whole.total >= state.whole.base + state.items.length
+      ? `${formatNumber(state.whole.base + state.index + 1)} / ${formatNumber(state.whole.total)}`
+      : (state.items.length > 1 ? `${state.index + 1} / ${state.items.length}` : '');
     el('previousEvent').disabled = state.index <= 0;
     el('nextEvent').disabled = state.index >= state.items.length - 1;
     el('previousEvent').hidden = el('nextEvent').hidden = state.items.length <= 1 && !state.back.length;
@@ -336,8 +338,8 @@ const EventDetail = (() => {
     show();
   }
 
-  function open({ items, index = 0, terms = [], load, onAlertChanged = null }) {
-    Object.assign(state, { items, index, terms, load, back: [], onAlertChanged, showRule: false, tab: safeStorage((s) => s.getItem('eventTab')) || 'details' });
+  function open({ items, index = 0, terms = [], load, onAlertChanged = null, whole = null }) {
+    Object.assign(state, { whole, items, index, terms, load, back: [], onAlertChanged, showRule: false, tab: safeStorage((s) => s.getItem('eventTab')) || 'details' });
     if (!['details', 'raw', 'related'].includes(state.tab)) state.tab = 'details';
     show();
   }

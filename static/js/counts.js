@@ -151,6 +151,10 @@ function setupCounts() {
     button.parentNode.classList.toggle('is-open', !panel.hidden);
   });
   button.addEventListener('keydown', (e) => { if (e.key === 'Escape') button.parentNode.classList.add('is-dismissed'); });
+  const close = () => { if (!panel.hidden) button.click(); };
+  // pointerdown, because a click inside the box can redraw it before "click" arrives
+  document.addEventListener('pointerdown', (e) => { if (!panel.contains(e.target) && !button.contains(e.target)) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   button.parentNode.addEventListener('mouseleave', () => button.parentNode.classList.remove('is-dismissed'));
   button.addEventListener('blur', () => button.parentNode.classList.remove('is-dismissed'));
 }

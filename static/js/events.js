@@ -64,6 +64,8 @@ function setWidth(key, pixels) {
   store('eventColumnWidths', widths);
   applyWidths(); renderColumnsMenu();
 }
+const wideNumbers = () => safeStorage((s) => s.getItem('eventNumberWide')) === 'on';
+
 function applyWidths() {
   const table = $('.event-table'), mode = widthMode(), columns = visibleColumns();
   const widths = stored('eventColumnWidths', {});
@@ -78,7 +80,9 @@ function applyWidths() {
     col.style.width = mode === 'fit' ? `${((WEIGHTS[c.key] || 14) / sum) * 100}%` : `${widths[c.key] || 160}px`;
     return col;
   });
-  const first = h('col'); first.style.width = `${ROW_NUMBER_WIDTH}px`;
+  // expanded: as wide as the largest number in view needs
+  const largest = Math.max(1, ...$$('#eventRows td.row-number').map((td) => td.textContent.length));
+  const first = h('col'); first.style.width = `${wideNumbers() ? Math.max(ROW_NUMBER_WIDTH, largest * 8 + 12) : ROW_NUMBER_WIDTH}px`;
   table.prepend(h('colgroup', null, first, cols));
   if (mode === 'custom') table.style.width = `${columns.reduce((total, c) => total + (widths[c.key] || 160), ROW_NUMBER_WIDTH)}px`;
 }
@@ -384,7 +388,8 @@ function cellFor(column, event) {
 }
 
 function drawHead(columns = visibleColumns()) {
-  $('#eventHead').replaceChildren(h('tr', null, h('th', { scope: 'col', class: 'row-number' }, '#'), columns.map(headCell)));
+  $('#eventHead').replaceChildren(h('tr', null, h('th', { scope: 'col', class: 'row-number' }, h('button', { type: 'button', class: 'number-toggle', 'aria-pressed': String(wideNumbers()), 'aria-label': 'Show full row numbers',
+    onClick: () => { safeStorage((s) => s.setItem('eventNumberWide', wideNumbers() ? 'off' : 'on')); renderTable(); } }, '#')), columns.map(headCell)));
 }
 function noteRow(text, columns, onClick = null) {
   return h('tr', { class: 'note-row' }, h('td', { colspan: columns + 1, class: 'empty-cell' },

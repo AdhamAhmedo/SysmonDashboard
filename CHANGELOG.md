@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.17.4 - 2026-12-27
+
+Chart clicks, tooltips and row numbers.
+
+### Changed
+- **Chart Columns:** One click selects the period. A double click also zooms in.
+- **Tooltips:** A larger, easier to read design.
+- **Row Numbers:** Click **#** to show long numbers in full, and again to go back.
+- **Drag Handle:** On wide screens it sits in the chart controls row.
+- **Empty Values:** Event details show **empty** too.
+
 ## 2.17.3 - 2026-12-27
 
 More Events fixes.

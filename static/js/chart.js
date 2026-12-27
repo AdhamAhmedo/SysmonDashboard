@@ -34,6 +34,9 @@ function selection(f = readFilters()) {
 
 const currentPreset = () => (chartRange?.from !== undefined ? chartRange.label || 'chosen' : chartRange?.preset || '24h');
 
+let clicked = null;      // the bar of the last single click
+let keepView = false;    // a selection made on the chart itself never moves it
+
 function zoomTo(start, endExclusive) {
   // The chart stays where it is, and keeps the name of its period.
   if (chartData) chartRange = { from: chartData.from, to: chartData.to, label: currentPreset() };
@@ -141,7 +144,7 @@ function timelineBars(data, sel) {
     if (!count) return h('span', { class: 'timeline-bar is-empty', 'data-index': index });     // nothing to open
     const sysmon = bucket.counts.sysmon || 0;
     const detail = windowsOn() ? ` (Sysmon ${formatNumber(sysmon)}, Windows ${formatNumber(count - sysmon)})` : '';
-    const label = `${dayLabel(new Date(start))} ${clockLabel(new Date(start), data.bucket_seconds < 60)}, ${spanText(width)}: ${formatNumber(count)} events${detail}. Select to show them.`;
+    const label = `${dayLabel(new Date(start))} ${clockLabel(new Date(start), data.bucket_seconds < 60)}, ${spanText(width)}: ${formatNumber(count)} events${detail}. Click to select, double-click to zoom in.`;
     const parts = [['windows', count - sysmon], ['sysmon', sysmon]].filter(([, n]) => n).map(([name, n]) => {
       const part = h('span', { class: `bar-part${windowsOn() ? ` c-${colors[name]}` : ''}` });
       part.style.flexGrow = n;
@@ -151,7 +154,8 @@ function timelineBars(data, sel) {
     stack.style.height = `${(count / max) * 100}%`;
     stack.style.minHeight = `${parts.length * 5}px`;       // a few events beside many must still be seen
     return h('button', { class: `timeline-bar${outside ? ' is-outside' : ''}`, type: 'button', title: label, 'aria-label': label, 'data-index': index,
-      onClick: () => zoomTo(new Date(start), new Date(start + width)) }, stack);
+      // one click selects the period; a double click also zooms the chart into it
+      onClick: (e) => { if (e.detail < 2) { clicked = { start, width }; keepView = true; zoomTo(new Date(start), new Date(start + width)); } else if (clicked) moveChart(clicked.start, clicked.start + Math.max(clicked.width, MINUTE)); } }, stack);
   });
   return { nodes, max };
 }
@@ -169,6 +173,7 @@ function followSelection(f, sel) {
   const key = sel ? [f.mode, f.at, f.tol, f.from, f.to].join('|') : '';
   if (key === selectionKey) return;
   selectionKey = key;
+  if (keepView) { keepView = false; return; }
   if (!sel || sel.from === null) return;
   const to = sel.to ?? Date.now();
   const view = chosenView();
@@ -341,6 +346,7 @@ function setupChartDrag() {
     if (picked.every((bar) => bar.classList.contains('is-empty'))) return;
     const first = Date.parse(chart.bars[Math.min(from, to)].start);
     const last = Date.parse(chart.bars[Math.max(from, to)].start);
+    keepView = true;
     zoomTo(new Date(first), new Date(last + chart.width * 1000));
   });
 }

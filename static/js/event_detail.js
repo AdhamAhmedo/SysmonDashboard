@@ -106,7 +106,7 @@ const EventDetail = (() => {
   /* ---------- Details tab ---------- */
   function valueNode(name, value) {
     const text = Array.isArray(value) ? value.join(', ') : String(value ?? '');
-    const node = h('span', { class: 'detail-value' }, marked(text) || '—');
+    const node = h('span', { class: 'detail-value' }, marked(text) || h('span', { class: 'muted' }, 'empty'));
     if (/Ip$/.test(name) && text) node.append(' ', h('span', { class: 'badge' }, text.includes(':') ? 'IPv6' : 'IPv4'));
     if (/^(Image|ParentImage|SourceImage|TargetImage|ImageLoaded|TargetFilename)$/.test(name) && text) node.classList.add('is-path');
     return node;

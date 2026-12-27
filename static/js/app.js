@@ -426,3 +426,35 @@ function fitMenu(menu) {
 new MutationObserver((changes) => changes.forEach((c) => { if (c.target.classList.contains('menu-popover')) fitMenu(c.target); }))
   .observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
 window.addEventListener('resize', () => document.querySelectorAll('.menu-popover:not([hidden])').forEach(fitMenu));
+
+/* One readable tooltip for everything with a title, in place of the browser's own. */
+(() => {
+  let box, owner, timer;
+  const hide = () => {
+    clearTimeout(timer);
+    if (owner && !owner.hasAttribute('title')) owner.setAttribute('title', owner.dataset.tip);
+    owner = null;
+    if (box) box.hidden = true;
+  };
+  document.addEventListener('pointerover', (e) => {
+    const target = e.target.closest?.('[title]');
+    if (!target || target === owner) { if (owner && !owner.contains(e.target)) hide(); return; }
+    hide();
+    if (!target.title) return;
+    owner = target;
+    target.dataset.tip = target.title;
+    target.removeAttribute('title');
+    timer = setTimeout(() => {
+      if (!owner?.isConnected) return;
+      if (!box) { box = document.createElement('div'); box.className = 'tooltip'; box.setAttribute('role', 'tooltip'); }
+      (owner.closest('dialog') || document.body).append(box);
+      box.textContent = owner.dataset.tip;
+      box.hidden = false;
+      const at = owner.getBoundingClientRect(), size = box.getBoundingClientRect();
+      box.style.left = `${Math.max(6, Math.min(window.innerWidth - size.width - 6, at.left + (at.width - size.width) / 2))}px`;
+      box.style.top = `${at.bottom + size.height + 12 > window.innerHeight ? Math.max(6, at.top - size.height - 8) : at.bottom + 8}px`;
+    }, 350);
+  });
+  document.addEventListener('pointerout', (e) => { if (owner && !owner.contains(e.relatedTarget)) hide(); });
+  ['pointerdown', 'keydown', 'scroll'].forEach((type) => document.addEventListener(type, hide, true));
+})();

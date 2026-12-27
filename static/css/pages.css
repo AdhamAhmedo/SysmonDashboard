@@ -859,3 +859,8 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 .drawer-header h2 { flex: 1; min-width: 0; }
 .drawer-header .drawer-navigation { padding: 0; gap: 8px; }
 .drawer-header #closeDrawer { width: 28px; height: 28px; min-width: 28px; flex: none; }
+
+.number-toggle { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0 4px; }
+.number-toggle[aria-pressed="true"] { color: #8ab8ff; }
+/* wide screens: the chart's drag handle shares the row of the chart controls */
+@media (min-width: 1100px) { #chartGrip { width: 90px; margin: -20px auto 4px; position: relative; z-index: 2; } }

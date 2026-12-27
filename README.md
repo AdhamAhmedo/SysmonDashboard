@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.12.0">
-  <img alt="Version 2.12.0" src="https://img.shields.io/badge/version-2.12.0-2f75e8"></a>
+  <a href="https://github.com/AdhamAhmedo/SysmonDashboard/releases/tag/v2.13.0">
+  <img alt="Version 2.13.0" src="https://img.shields.io/badge/version-2.13.0-2f75e8"></a>
   <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
   <a href="https://github.com/AdhamAhmedo/SysmonDashboard/blob/main/LICENSE">
@@ -184,7 +184,7 @@ Newest events first, one page at a time, so even a huge log stays fast.
 * The bookmark button saves the search under a name, in groups if wanted. **Settings, Filters** lists the fields, operators and examples.
 * The bottom bar shows the events **shown**, the **total**, and how many are **matching** the search, type and time. **Chart** hides the activity chart. **Stop** ends a running search. **Filter** and **Exclude** in the event details wait for **Search** (changeable in Settings).
 * **Type** filters by one event ID or a group. **Time** offers recent periods, **Around a moment** (one exact time plus a tolerance), or a custom From/To, exact to the second.
-* **Chart:** opens on the last 24 hours. The slider and arrows under it move through the whole log. Click a bar, or drag across several, to zoom in.
+* **Chart:** opens on the last 24 hours, with each day marked. Zoom, move and pick periods under it. Click a bar, or drag across several, to show those events; the rest stays visible, dimmed.
 * **Scrolling:** **Settings** offers pages or continuous scrolling.
 * **Go to a row:** type `#5000` in the search box.
 * **Row colors:** choose the colors and their intensity in **Settings**.

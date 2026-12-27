@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.13.0 - 2026-12-27
+
+A new Events chart that keeps you oriented.
+
+### Added
+- **Day Labels:** Lines and names mark each day, down to hours, minutes and seconds when zoomed in.
+- **Zoom and Periods:** **Zoom in**, **Zoom out**, arrows, the last 24 hours, 7 days, 30 days or all time, and a date picker.
+
+### Changed
+- **Selecting:** A chosen part stays lit and the rest stays visible but dimmed, with the time before and after it. **Deselect** clears it.
+- **Chart Controls:** They move the chart only. The list changes when you select.
+- **Bars:** Wider and more compact.
+
+### Removed
+- **Range Slider:** The zoom buttons replace it.
+
 ## 2.12.0 - 2026-12-26
 
 Continuous scrolling, a new Events chart and a cleaner look.

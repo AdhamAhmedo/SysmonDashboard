@@ -9,17 +9,23 @@
 <section class="panel timeline-panel" id="timelinePanel">
   <h2 class="sr-only">Activity over time</h2>
   <p class="sr-only" id="timelineNote">Loading…</p>
-  <div class="timeline-body"><div class="day-scale" aria-hidden="true"><span id="timelineMax"></span><span id="timelineHalf"></span><span>0</span></div>
-  <div class="event-timeline" id="eventTimeline" role="group" aria-label="Events over time. Select a bar to zoom in."></div></div>
-  <div class="timeline-axis"><span id="timelineStart"></span>
-    <span class="timeline-range" role="group" aria-label="Chart range">
-      <button type="button" class="range-step" id="rangeBack" title="Earlier" aria-label="Earlier">◀</button>
-      <input type="range" id="rangeZoom" min="0" max="100" value="0" aria-label="Zoom: left shows everything, right the latest hours">
-      <button type="button" class="range-step" id="rangeForward" title="Later" aria-label="Later">▶</button>
-      <output id="rangeText" for="rangeZoom"></output>
-    </span>
-    <span id="timelineEnd"></span></div>
-  <div class="chart-grip" id="chartGrip" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Chart height" aria-valuemin="36" aria-valuemax="260" aria-valuenow="60" title="Drag to resize the chart"></div>
+  <div class="tl-body"><div class="day-scale" aria-hidden="true"><span id="timelineMax"></span><span id="timelineHalf"></span><span>0</span></div>
+    <div class="tl-plot">
+      <div class="tl-marks" id="timelineMarks" aria-hidden="true"></div>
+      <div class="event-timeline" id="eventTimeline" role="group" aria-label="Events over time. Select a bar to show its events."></div>
+    </div></div>
+  <div class="tl-ticks" id="timelineTicks" aria-hidden="true"></div>
+  <div class="tl-controls" role="group" aria-label="Chart period">
+    <button type="button" class="tl-button" id="rangeBack" title="Earlier" aria-label="Earlier">◀</button>
+    <button type="button" class="tl-button" id="zoomOut">− Zoom out</button>
+    <button type="button" class="tl-button" id="zoomIn">+ Zoom in</button>
+    <button type="button" class="tl-button" id="rangeForward" title="Later" aria-label="Later">▶</button>
+    <select class="tl-select" id="rangePreset" aria-label="Period"><option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="all">All time</option><option value="chosen" hidden>Chosen period</option></select>
+    <input type="date" class="tl-select" id="rangeDay" aria-label="Show one day" title="Show one day">
+    <output id="rangeText"></output>
+    <span class="tl-chosen"><span id="selectionText"></span><button type="button" class="tl-button" id="deselect" hidden>Deselect</button></span>
+  </div>
+  <div class="chart-grip" id="chartGrip" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Chart height" aria-valuemin="36" aria-valuemax="140" aria-valuenow="52" title="Drag to resize the chart"></div>
 </section>
 
 <section class="panel event-browser">
@@ -103,4 +109,4 @@
 </section>
 {% include "partials/event_drawer.html" %}
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/event_detail.js') }}"></script><script src="{{ url_for('static', filename='js/events.js') }}"></script><script src="{{ url_for('static', filename='js/scroll.js') }}"></script><script src="{{ url_for('static', filename='js/saved.js') }}"></script><script src="{{ url_for('static', filename='js/counts.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/event_detail.js') }}"></script><script src="{{ url_for('static', filename='js/events.js') }}"></script><script src="{{ url_for('static', filename='js/chart.js') }}"></script><script src="{{ url_for('static', filename='js/scroll.js') }}"></script><script src="{{ url_for('static', filename='js/saved.js') }}"></script><script src="{{ url_for('static', filename='js/counts.js') }}"></script>{% endblock %}

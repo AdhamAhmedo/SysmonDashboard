@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.18.0 - 2026-12-28
+
+New rule opens in its own window.
+
+### Changed
+- **New Rule:** A pop-up window over the rules, with **Save rule** always in view. **Esc** closes it.
+- **Applies To:** Near the top, with the same default as before.
+- **More Options:** Opens from its whole line.
+
 ## 2.17.10 - 2026-12-28
 
 Easier archives.

@@ -914,3 +914,12 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 .card-menu-list .is-danger { color: #ff9d9d; }
 dialog.modal select.full-width { max-width: 100%; text-overflow: ellipsis; }
 dialog.modal .check-line { display: flex; gap: 6px; align-items: center; margin: 10px 0 6px; font-size: 13px; }
+
+/* New rule: a window that fits the screen; the fields scroll, Save stays below them. */
+dialog.rule-modal { width: min(720px, 94vw); max-height: 90vh; padding: 0; overflow: hidden; }
+dialog.rule-modal[open] { display: flex; flex-direction: column; }
+dialog.rule-modal .panel-heading { padding: 16px 22px 8px; }
+dialog.rule-modal form { display: flex; flex-direction: column; min-height: 0; }
+dialog.rule-modal .rule-body { min-height: 0; overflow-y: auto; padding: 0 22px 8px; }
+dialog.rule-modal .editor-actions { flex: none; margin: 0; padding: 12px 22px; border-top: 1px solid var(--border); }
+dialog.rule-modal #moreOptions > summary { display: list-item; width: 100%; padding: 8px 0; cursor: pointer; }

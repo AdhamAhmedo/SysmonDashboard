@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.20.0 - 2026-12-28
+
+A clearer Storage page.
+
+### Changed
+- **Drive Bar:** Free space, other files, Sysmon and each kind of data. Hover for the size; click to highlight.
+- **Delete:** Alerts, the archive, rules, configuration files and settings need the word **delete**. Other data asks once.
+- **List:** Only items that use space are shown.
+
+### Added
+- **Clean Now:** Removes temporary files and the program cache.
+- **Program and Sysmon:** Their sizes, for information.
+
 ## 2.19.0 - 2026-12-28
 
 Clearer color rules.

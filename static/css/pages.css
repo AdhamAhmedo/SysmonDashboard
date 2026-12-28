@@ -834,11 +834,23 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 .archive-actions { display: flex; gap: 4px; margin-top: 4px; }
 
 /* storage */
-.storage-layout { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 1fr); gap: 18px; align-items: start; }
-.storage-row { display: grid; grid-template-columns: auto 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 0; }
+.storage-layout { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 28px; align-items: start; }
+.storage-drive { position: sticky; top: 70px; }
+#storageBar { display: flex; flex-direction: column; gap: 2px; height: 340px; width: 56px; }
+.storage-part { flex: 0 1 0; min-height: 7px; width: 100%; padding: 0; border: 0; border-radius: 4px; cursor: pointer; transition: opacity .25s, transform .25s; }
+.storage-part:hover, .storage-part[aria-pressed="true"] { transform: scaleX(1.14); }
+#storageTip { position: absolute; left: 68px; z-index: 6; white-space: nowrap; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: #0f1b2c; font-size: 12px; pointer-events: none; visibility: hidden; opacity: 0; transform: translate(-6px, -50%); transition: opacity .2s, transform .2s, top .2s; }
+#storageTip.is-shown { visibility: visible; opacity: 1; transform: translate(0, -50%); }
+.storage-row { display: grid; grid-template-columns: 16px 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 0; transition: opacity .25s; }
+.storage-row input { margin: 0; justify-self: center; }
 .storage-row small { display: block; }
 .storage-key { width: 10px; height: 10px; border-radius: 3px; }
-@media (max-width: 640px) { .storage-layout { grid-template-columns: minmax(0, 1fr); } #storageChart { max-width: 160px; } }
+.storage-critical { margin-left: 8px; padding: 0 6px; border: 1px solid #c9952b; border-radius: 8px; color: #ffdf8f; font-size: 11px; }
+#storageRoot h3 { margin: 18px 0 2px; font-size: 14px; }
+#storageRoot h3:first-child { margin-top: 0; }
+#storageRoot [data-part].is-dim { opacity: .35; }
+#storageRoot [data-part].is-removing { opacity: 0; transform: translateX(60px); transition: opacity .4s, transform .4s; }
+@media (prefers-reduced-motion: reduce) { .storage-part, .storage-row, #storageTip, #storageRoot [data-part].is-removing { transition: none; } }
 
 /* color rules */
 .color-rule, .color-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }

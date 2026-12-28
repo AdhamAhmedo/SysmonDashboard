@@ -2,13 +2,16 @@
 
 Only files inside the dashboard's own data, config and exports folders are touched."""
 import json
+import os
 import shutil
+from pathlib import Path
 
 from services import alert_service as A
 from utils import paths
 
 # key, name, what deleting it does
 ITEMS = (
+    ("cache", "Program cache", "Python builds it again at the next start."),
     ("alerts", "Alerts", "The Alerts list is emptied."),
     ("archive", "Alert archive", "All archived alerts and archive names are removed."),
     ("copies", "Saved event copies", "Alerts stay. Old events removed by Windows can no longer be shown."),
@@ -24,7 +27,45 @@ ITEMS = (
 )
 
 
+SAFE = {"cache", "downloads"}       # made again when needed: cleaned with one click
+CRITICAL = {"alerts", "archive", "rules", "config", "settings"}      # deleted only after typing "delete"
+
+
+def _cache_dirs():
+    # nothing inside data: a prepared update must stay whole
+    return [p for p in paths.BASE_DIR.rglob("__pycache__") if paths.DATA_DIR not in p.parents]
+
+
+def _system():
+    """The program and Sysmon: shown, never deleted. What cannot be read is left out."""
+    skip = {paths.DATA_DIR, paths.CONFIG_DIR, paths.EXPORT_DIR}
+    program = 0
+    for folder, names, files in os.walk(paths.BASE_DIR):
+        names[:] = [n for n in names if Path(folder) / n not in skip and n != "__pycache__"]
+        for name in files:
+            try:
+                program += (Path(folder) / name).lstat().st_size
+            except OSError:
+                pass
+    found = [{"name": "Sysmon Dashboard program", "size": program}]
+    windows = os.environ.get("WINDIR")
+    if windows:
+        for label, names in (("Sysmon program", ("Sysmon64.exe", "Sysmon.exe", "SysmonDrv.sys")),
+                             ("Sysmon event log", ("System32/winevt/Logs/Microsoft-Windows-Sysmon%4Operational.evtx",))):
+            size = 0
+            for name in names:
+                try:
+                    size += (Path(windows) / name).stat().st_size
+                except OSError:
+                    pass
+            if size:
+                found.append({"name": label, "size": size})
+    return found
+
+
 def _paths(key):
+    if key == "cache":
+        return _cache_dirs()
     data, updates = paths.DATA_DIR, paths.DATA_DIR / "updates"
     return {
         "alerts": [paths.ALERT_HISTORY_FILE],
@@ -88,8 +129,11 @@ def usage():
                 size = sum(copies.values())
             elif key in copies:
                 size = max(0, size - copies[key])
-            items.append({"key": key, "name": name, "effect": effect, "size": size})
-    return {"items": items, "total": sum(i["size"] for i in items)}
+            items.append({"key": key, "name": name, "effect": effect, "size": size,
+                          "safe": key in SAFE, "critical": key in CRITICAL})
+    disk = shutil.disk_usage(paths.APP_HOME)
+    return {"items": items, "total": sum(i["size"] for i in items), "system": _system(),
+            "disk": {"total": disk.total, "used": disk.used, "free": disk.free}}
 
 
 def delete(keys, word=""):
@@ -97,8 +141,8 @@ def delete(keys, word=""):
     chosen = [key for key in known if key in set(keys or [])]
     if not chosen:
         raise ValueError("Choose what to delete.")
-    if len(chosen) == len(known) and word != "DELETE":
-        raise ValueError("Type DELETE to delete everything.")
+    if CRITICAL.intersection(chosen) and str(word or "").strip().lower() != "delete":
+        raise ValueError("Type delete to remove alerts, rules, configuration files or settings.")
     with A._lock:
         if "copies" in chosen:
             _copies(remove=True)

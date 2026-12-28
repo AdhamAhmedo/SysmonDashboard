@@ -31,10 +31,16 @@ def save(rules):
             raise ValueError("Every color rule needs a filter and a color.")
         field_filter.build(text)          # raises a plain message for a filter that cannot be read
         clean.append({"filter": text, "color": color, "style": "text" if rule.get("style") == "text" else "row",
-                      "on": rule.get("on") is not False})
+                      "strength": _strength(rule.get("strength")), "on": rule.get("on") is not False,
+                      **({"builtin": True} if rule.get("builtin") is True else {})})
     paths.ensure_project_directories()
     A._write_json(_file(), clean)
     return clean
+
+
+def _strength(value):
+    """How strong the color is, 10 to 100. 100 is exactly the chosen color (also for older rules)."""
+    return min(100, max(10, value)) if isinstance(value, int) and not isinstance(value, bool) else 100
 
 
 def painted(events, items):
@@ -46,7 +52,7 @@ def painted(events, items):
         except (ValueError, KeyError):
             continue
         if test:
-            tests.append((test, {"color": rule["color"], "style": rule["style"]}))
+            tests.append((test, {"color": rule["color"], "style": rule["style"], "strength": _strength(rule.get("strength"))}))
     for event, item in zip(events, items) if tests else []:
         for test, look in tests:
             if test(event):

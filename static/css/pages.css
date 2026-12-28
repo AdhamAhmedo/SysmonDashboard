@@ -843,8 +843,6 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 /* color rules */
 .color-rule, .color-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
 .color-rule .color-filter, .color-tools .text-control { flex: 1; min-width: 160px; }
-#eventRows tr.painted-row td { background: color-mix(in srgb, var(--paint) 22%, transparent); }
-#eventRows tr.painted-text td, #eventRows tr.painted-text td * { color: var(--paint); }
 
 .page-number { display: inline-block; min-width: 1ch; padding: 0 2px; border-radius: 4px; cursor: text; }
 .page-number:focus { background: rgba(75,145,255,.18); }
@@ -923,3 +921,21 @@ dialog.rule-modal form { display: flex; flex-direction: column; min-height: 0; }
 dialog.rule-modal .rule-body { min-height: 0; overflow-y: auto; padding: 0 22px 8px; }
 dialog.rule-modal .editor-actions { flex: none; margin: 0; padding: 12px 22px; border-top: 1px solid var(--border); }
 dialog.rule-modal #moreOptions > summary { display: list-item; width: 100%; padding: 8px 0; cursor: pointer; }
+
+/* Color rules: the chosen color exactly (at intensity 100), in Events and in Settings. */
+#eventRows tr.painted-row td, .color-rule.painted-row, .color-sample.painted-row, .color-others .painted-row { background: color-mix(in srgb, var(--paint) var(--strength), #0f1b2c); color: var(--ink); }
+#eventRows tr.painted-row td *, .color-rule.painted-row .rule-switch, .color-rule.painted-row .style-choice, .color-rule.painted-row .color-filter, .color-rule.painted-row .drag-handle, .color-rule.painted-row .color-delete { color: var(--ink); }
+#eventRows tr.painted-row td .badge, #eventRows tr.painted-row td .event-id { background: transparent; border-color: currentColor; }
+.color-rule.painted-row .color-filter { background: transparent; border-color: currentColor; }
+#eventRows tr.painted-text td, #eventRows tr.painted-text td *, .color-rule.painted-text .color-filter, .color-sample.painted-text, .color-others .painted-text { color: var(--paint); }
+.color-rule { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); }
+.drag-handle { background: none; border: 0; color: inherit; cursor: grab; font-size: 16px; }
+.color-strength { width: 90px; }
+.style-choice { display: inline-flex; gap: 10px; }
+.rule-switch { display: inline-flex; gap: 4px; align-items: center; min-width: 48px; }
+.color-menu { min-width: 260px; gap: 6px; padding: 8px; }
+.color-sample { padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); margin: 6px 0; }
+.color-warning { color: #ffd27a; min-height: 1em; margin: 4px 0; font-size: 12px; }
+.color-others { list-style: none; margin: 4px 0; padding: 0; max-height: 120px; overflow-y: auto; font-size: 12px; }
+.color-others li { padding: 3px 8px; }
+dialog.color-modal .text-control { width: 100%; margin-bottom: 6px; }

@@ -47,6 +47,18 @@ const GLOSSARY = {
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
+/* A color rule on a line: the chosen color, with black or white letters, whichever reads better on it. */
+function paintRow(node, paint) {
+  const strength = (paint.strength ?? 100) / 100;
+  node.classList.add(paint.style === 'text' ? 'painted-text' : 'painted-row');
+  const behind = [15, 27, 44];        // the panel behind the color
+  const light = [1, 3, 5].map((at, i) => (parseInt(paint.color.slice(at, at + 2), 16) * strength + behind[i] * (1 - strength)) / 255)
+    .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  node.style.setProperty('--paint', paint.color);
+  node.style.setProperty('--strength', `${strength * 100}%`);
+  node.style.setProperty('--ink', light > 0.179 ? '#000' : '#fff');
+}
+
 function h(tag, props, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(props || {})) {

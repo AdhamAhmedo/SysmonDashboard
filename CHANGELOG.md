@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.19.0 - 2026-12-28
+
+Clearer color rules.
+
+### Changed
+- **True Colors:** A rule shows exactly the chosen color, with black or white letters. An intensity slider makes it softer. Older rules now use the full color.
+- **Color Rules:** Each rule is painted with its color, has an on/off switch, and is dragged to change the order.
+- **Add Rule:** A pop-up window with a live preview, your saved searches, your other rules and a warning for a color already used.
+- **Removing:** Asks first.
+
+### Added
+- **Built-in Colors:** One switch in the three-dot menu, next to **Export** and **Import**.
+
 ## 2.18.0 - 2026-12-28
 
 New rule opens in its own window.

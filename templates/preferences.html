@@ -56,17 +56,14 @@
 
     <div class="settings-section" id="colors" data-section="colors" hidden>
       <section class="panel">
-        <div class="panel-heading"><div><h2>Event colors</h2><p class="muted">The first matching rule wins. Filters are written as in the search box.</p></div></div>
+        <div class="panel-heading"><div><h2>Event colors</h2><p class="muted">If two rules match the same event, the upper rule gives the color. Drag ⠿ to change the order.</p></div>
+          <details class="card-menu"><summary aria-label="Color options" title="Color options">⋮</summary><div class="card-menu-list color-menu">
+            <label class="rule-switch"><input type="checkbox" role="switch" id="builtinColors"> Built-in colors for common events</label>
+            <button class="button button-ghost button-small" id="colorExport" type="button">Export</button>
+            <label class="button button-ghost button-small">Import…<input class="sr-only" id="colorImport" type="file" accept=".json,application/json"></label>
+          </div></details></div>
         <div id="colorList"></div>
-        <div class="color-tools">
-          <input class="text-control" id="colorNew" maxlength="500" placeholder="id == 3" aria-label="New filter">
-          <button class="button button-primary button-small" id="colorAdd" type="button">Add</button>
-        </div>
-        <div class="color-tools">
-          <button class="button button-secondary button-small" id="colorExamples" type="button">Add examples</button>
-          <button class="button button-secondary button-small" id="colorExport" type="button">Export</button>
-          <label class="button button-secondary button-small">Import…<input class="sr-only" id="colorImport" type="file" accept=".json,application/json"></label>
-        </div>
+        <div class="color-tools"><button class="button button-primary button-small" id="colorAdd" type="button">+ Add rule</button></div>
       </section>
     </div>
 

@@ -416,7 +416,7 @@ function eventRow(event, number, columns, colors, open) {
     h('td', { class: 'row-number' }, formatNumber(number)), columns.map((c) => cellFor(c, event)));
   if (colors.use) row.classList.add('src-row', `c-${event.source ? colors.windows : colors.sysmon}`);
   if (state.marked && String(event.record_id) === state.marked.record && event.time === state.marked.time) row.classList.add('is-marked');
-  if (event.paint) { row.classList.add(event.paint.style === 'text' ? 'painted-text' : 'painted-row'); row.style.setProperty('--paint', event.paint.color); }
+  if (event.paint) paintRow(row, event.paint);
   if (colors.use && colors.tint) row.classList.add('tinted');
   if (colors.use && colors.marker) row.classList.add('marked');
   if (colors.sourceHidden) row.title = event.source ? event.log : 'Sysmon';

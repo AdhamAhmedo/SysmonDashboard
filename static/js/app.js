@@ -59,6 +59,30 @@ function paintRow(node, paint) {
   node.style.setProperty('--ink', light > 0.179 ? '#000' : '#fff');
 }
 
+/* Settings > Events view: row size and column borders, on every events table. */
+function applyView() {
+  const view = safeStorage((s) => JSON.parse(s.getItem('eventView'))) || {};
+  document.documentElement.dataset.rows = view.rows || '';
+  document.documentElement.dataset.borders = view.borders ? 'on' : '';
+}
+applyView();
+document.addEventListener('DOMContentLoaded', () => {
+  const rows = document.getElementById('viewRows');
+  if (!rows) return;
+  const borders = document.getElementById('viewBorders'), preview = document.getElementById('viewPreview');
+  const show = () => { preview.dataset.rows = rows.value; preview.dataset.borders = borders.checked ? 'on' : ''; };
+  rows.value = document.documentElement.dataset.rows;
+  borders.checked = document.documentElement.dataset.borders === 'on';
+  show();
+  rows.addEventListener('change', show);
+  borders.addEventListener('change', show);
+  document.getElementById('viewApply').addEventListener('click', () => {
+    safeStorage((s) => s.setItem('eventView', JSON.stringify({ rows: rows.value, borders: borders.checked })));
+    applyView();
+    toast('View applied.', 'success');
+  });
+});
+
 function h(tag, props, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(props || {})) {

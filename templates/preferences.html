@@ -2,9 +2,9 @@
 {% block title %}Settings · {{ app_name }}{% endblock %}
 {% block content %}
 <div class="settings-shell">
-<section class="page-heading"><div><h1>Settings</h1></div></section>
 <div class="settings-layout" data-default="{{ default_section|default('general') }}">
   <nav class="settings-nav" aria-label="Settings categories">
+    <h1>Settings</h1>
     <a href="#general">General</a>
     <a href="#logs">Logs</a>
     <a href="#colors">Colors</a>
@@ -26,6 +26,18 @@
     <label class="switch-row"><span>Moving through events</span><select class="select-control" id="eventPaging" aria-describedby="eventPagingHelp"><option value="pages">Pages</option><option value="scroll">Continuous scrolling</option></select></label>
     <p class="muted switch-help" id="eventPagingHelp">Continuous scrolling loads more events before you reach the bottom.</p>
     <label class="switch-row" id="pageTopRow"><span>Start each new page at the top</span><input type="checkbox" role="switch" class="switch" id="eventPageTop"></label>
+  </section>
+
+  <section class="panel" id="eventView">
+    <div class="panel-heading"><div><h2>Events view</h2><p class="muted">The preview changes at once. Events changes after Apply.</p></div></div>
+    <label class="switch-row"><span>Row size</span><select class="select-control" id="viewRows"><option value="compact">Compact</option><option value="">Normal</option><option value="large">Large</option></select></label>
+    <label class="switch-row"><span>Show column borders</span><input type="checkbox" role="switch" class="switch" id="viewBorders"></label>
+    <div class="view-preview"><table class="event-table" id="viewPreview" aria-label="View preview">
+      <thead><tr><th>Time</th><th>Event</th><th>Image</th></tr></thead>
+      <tbody><tr><td>10:42:07</td><td>Process Create</td><td>C:\Windows\System32\cmd.exe</td></tr>
+        <tr><td>10:42:09</td><td>Network Connection</td><td>C:\Program Files\Browser\app.exe</td></tr></tbody>
+    </table></div>
+    <div class="view-actions"><button class="button button-primary button-small" id="viewApply" type="button">Apply</button></div>
   </section>
 
   <section class="panel" id="updates">

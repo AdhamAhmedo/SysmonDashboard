@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.21.0 - 2026-12-28
+
+Events view settings and layout.
+
+### Added
+- **Events View:** Row size and column borders in **Settings**, with a preview and **Apply**.
+
+### Changed
+- **Settings Title:** Stays visible while scrolling.
+- **Export Page:** Centred.
+
 ## 2.20.0 - 2026-12-28
 
 A clearer Storage page.

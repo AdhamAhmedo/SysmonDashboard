@@ -951,3 +951,18 @@ dialog.rule-modal #moreOptions > summary { display: list-item; width: 100%; padd
 .color-others { list-style: none; margin: 4px 0; padding: 0; max-height: 120px; overflow-y: auto; font-size: 12px; }
 .color-others li { padding: 3px 8px; }
 dialog.color-modal .text-control { width: 100%; margin-bottom: 6px; }
+
+/* Settings: the title stays with the categories. Export is centred like Settings. */
+.settings-nav h1 { margin: 2px 12px 8px; font-size: 20px; }
+.export-panel, #exportProblem, .page-heading:has(~ .export-panel) { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
+
+/* Events view: row size and column borders (the preview has its own choice until Apply). */
+.view-preview { overflow-x: auto; padding: 6px 15px; }
+.view-preview table { width: 100%; }
+.view-actions { padding: 6px 15px 12px; }
+html[data-rows="compact"] .event-table:not(#viewPreview) td, #viewPreview[data-rows="compact"] td { padding-top: 1px; padding-bottom: 1px; }
+html[data-rows="large"] .event-table:not(#viewPreview) td, #viewPreview[data-rows="large"] td { padding-top: 13px; padding-bottom: 13px; }
+html[data-borders="on"] .event-table:not(#viewPreview) :is(th, td), #viewPreview[data-borders="on"] :is(th, td) { border-right: 1px solid rgba(128, 150, 190, .28); }
+#eventView { min-width: 0; }
+#viewPreview { min-width: 0; table-layout: fixed; }
+#viewPreview :is(th, td) { white-space: normal; overflow-wrap: anywhere; }

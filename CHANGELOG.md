@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.17.8 - 2026-12-28
+
+Chart fixes on the Events page.
+
+### Fixed
+- **Double Click:** Zooms in directly, without selecting first.
+- **Dragging:** The selected range stays correct when the chart refreshes or the pointer leaves it.
+- **One Event:** Zooming out no longer collapses the chart to a single moment.
+- **Selection Out of View:** It is named at the side instead of being drawn at the edge.
+
+### Changed
+- **Range Label:** Appears over the selected bars.
+- **Animations:** The chart slides open and closed, and grows when zoomed or moved.
+
 ## 2.17.7 - 2026-12-28
 
 Fixes on the Events page.

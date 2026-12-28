@@ -10,6 +10,7 @@ let chartRange = null;        // null = last 24 hours, {preset: '7d' | '30d' | '
 let chartData = null;         // what is shown: {from, to, first, last} in ms
 let selectionKey = '';
 const MINUTE = 60000;
+const moves = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DAY = 86400000;
 const PRESETS = { '24h': DAY, '7d': 7 * DAY, '30d': 30 * DAY };
 
@@ -107,6 +108,7 @@ function timeScale(from, to, width) {
 }
 
 /* ---------- drawing ---------- */
+const inView = (sel, domain) => (sel.from ?? -Infinity) < domain.to && (sel.to ?? Infinity) >= domain.from;
 function drawMarks(domain, sel) {
   const span = domain.to - domain.from;
   const at = (time) => Math.max(0, Math.min(100, ((time - domain.from) / span) * 100));
@@ -114,7 +116,10 @@ function drawMarks(domain, sel) {
   const width = $('#eventTimeline').clientWidth || 720;
   const { ticks, lines } = timeScale(domain.from, domain.to, width);
   const marks = lines.map((time) => place(h('i', { class: 'tl-line' }), at(time.getTime())));
-  if (sel) {
+  if (sel && !inView(sel, domain)) {
+    const earlier = (sel.to ?? Infinity) < domain.from;
+    marks.push(h('span', { class: earlier ? 'tl-side' : 'tl-side is-after' }, earlier ? '‹ selection is earlier' : 'selection is later ›'));
+  } else if (sel) {
     const from = at(sel.from ?? domain.from), to = at(sel.to ?? domain.to);
     const box = place(h('span', { class: 'tl-selection' }), from);
     box.style.width = `${to - from}%`;
@@ -140,7 +145,7 @@ function timelineBars(data, sel) {
   const nodes = data.bars.map((bucket, index) => {
     const start = Date.parse(bucket.start);
     const count = totals[index];
-    const outside = sel && ((sel.from !== null && start + width <= sel.from) || (sel.to !== null && start > sel.to));
+    const outside = sel && inView(sel, { from: Date.parse(data.bars[0].start), to: Date.parse(data.bars[0].start) + data.bars.length * width }) && ((sel.from !== null && start + width <= sel.from) || (sel.to !== null && start > sel.to));
     if (!count) return h('span', { class: 'timeline-bar is-empty', 'data-index': index });     // nothing to open
     const sysmon = bucket.counts.sysmon || 0;
     const detail = windowsOn() ? ` (Sysmon ${formatNumber(sysmon)}, Windows ${formatNumber(count - sysmon)})` : '';
@@ -155,7 +160,7 @@ function timelineBars(data, sel) {
     stack.style.minHeight = `${parts.length * 5}px`;       // a few events beside many must still be seen
     return h('button', { class: `timeline-bar${outside ? ' is-outside' : ''}`, type: 'button', title: label, 'aria-label': label, 'data-index': index,
       // one click selects the period; a double click also zooms the chart into it
-      onClick: (e) => { if (e.detail < 2) { clicked = { start, width }; keepView = true; zoomTo(new Date(start), new Date(start + width)); } else if (clicked) moveChart(clicked.start, clicked.start + Math.max(clicked.width, MINUTE)); } }, stack);
+      onClick: (e) => { if (e.detail < 2) { clicked = { start, width }; keepView = true; zoomTo(new Date(start), new Date(start + width)); } } }, stack);
   });
   return { nodes, max };
 }
@@ -219,6 +224,7 @@ async function loadTimeline(moving = false) {
     } else {
       const { nodes, max } = timelineBars(data, sel);
       chart.replaceChildren(...nodes);
+      if (moving === true && moves()) chart.animate([{ transform: 'scaleY(.3)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'ease-out' });
       const origin = Date.parse(data.bars[0].start);
       chart.bars = data.bars; chart.width = data.bucket_seconds;
       chart.domain = { from: origin, to: origin + data.bars.length * data.bucket_seconds * 1000 };
@@ -263,7 +269,7 @@ function showControls(sel) {
 }
 
 function moveChart(from, to) {
-  if (from <= chartData.first && to >= chartData.last) {
+  if (from <= chartData.first && to >= chartData.last && chartData.last - chartData.first >= (to - from) / 2) {
     chartRange = { preset: 'all' };
     Object.assign(chartData, { from: chartData.first, to: chartData.last });
   } else {
@@ -277,13 +283,14 @@ function zoomChart(factor) {
   if (!chartData) return;
   const { from, to } = chartData;
   const sel = selection();
-  const chosen = sel && sel.from !== null ? { from: sel.from, to: sel.to ?? Date.now() } : null;
+  const chosen = sel && sel.from !== null && inView(sel, chartData) ? { from: sel.from, to: sel.to ?? Date.now() } : null;
   let span = Math.max((to - from) * factor, MINUTE, chosen ? chosen.to - chosen.from : 0);
   let end;
   if (chosen) end = (chosen.from + chosen.to) / 2 + span / 2;
   else if (to >= chartData.last - 1000) end = to;
   else end = (from + to) / 2 + span / 2;
-  if (factor > 1 && span >= chartData.last - chartData.first) { moveChart(chartData.first, chartData.last); return; }
+  const whole = chartData.last - chartData.first;
+  if (factor > 1 && span >= whole && whole >= to - from) { moveChart(chartData.first, chartData.last); return; }
   end = Math.min(end, Math.max(limitOf(chartData), to));
   moveChart(end - span, end);
 }
@@ -320,40 +327,53 @@ function setupChartControls() {
 
 function setupChartDrag() {
   const chart = $('#eventTimeline');
-  // By position along the chart, so the gaps between bars and short bars count too.
-  const indexAt = (e) => {
-    const box = chart.getBoundingClientRect();
-    if (e.clientY < box.top - 20 || e.clientY > box.bottom + 20) return null;
+  // By position along the chart, so gaps and short bars count; outside the chart means its first or last bar.
+  const barAt = (e) => {
     const bars = $$('.timeline-bar', chart);
     const found = bars.findIndex((bar) => e.clientX < bar.getBoundingClientRect().right + 0.5);
-    return found < 0 ? null : found;
+    const index = found < 0 ? bars.length - 1 : found;
+    const start = Date.parse(chart.bars?.[index]?.start);
+    return Number.isNaN(start) ? null : { index, start, end: start + chart.width * 1000 };
   };
-  const mark = (to) => $$('.timeline-bar', chart).forEach((bar, i) => bar.classList.toggle('is-picked',
-    dragged !== null && to !== null && i >= Math.min(dragged, to) && i <= Math.max(dragged, to) && to !== dragged));
+  const span = (bar) => ({ from: Math.min(dragged.start, bar.start), to: Math.max(dragged.end, bar.end) });
+  const moved = (e) => Math.abs(e.clientX - dragged.x) > 4;
   const tip = h('div', { class: 'drag-range', hidden: true, role: 'status' });
   chart.parentNode.append(tip);
-  const describe = (to) => {
-    tip.hidden = to === null || to === dragged;
-    if (tip.hidden) return;
-    const from = new Date(chart.bars[Math.min(dragged, to)].start);
-    const end = new Date(Date.parse(chart.bars[Math.max(dragged, to)].start) + chart.width * 1000);
-    const sameDay = from.toDateString() === new Date(end - 1).toDateString();
+  const clear_ = () => { tip.hidden = true; $$('.timeline-bar', chart).forEach((bar) => bar.classList.remove('is-picked')); };
+  const show = (to) => {
+    const { from, to: end } = span(to);
+    const picked = $$('.timeline-bar', chart).filter((bar, i) => {
+      const start = Date.parse(chart.bars[i].start);
+      const on = start >= from && start < end;
+      bar.classList.toggle('is-picked', on);
+      return on;
+    });
+    if (!picked.length) return;
+    const first = new Date(from), sameDay = first.toDateString() === new Date(end - 1).toDateString();
     const text = (d) => (chart.width >= 86400 ? dayLabel(d) : `${sameDay ? '' : `${dayLabel(d)} `}${clockLabel(d, chart.width < 60)}`);
-    tip.textContent = `${text(from)} – ${text(chart.width >= 86400 ? new Date(end - 1) : end)}`;
+    tip.textContent = `${text(first)} – ${text(new Date(chart.width >= 86400 ? end - 1 : end))}`;
+    tip.hidden = false;
+    const box = tip.parentNode.getBoundingClientRect();
+    const middle = (picked[0].getBoundingClientRect().left + picked[picked.length - 1].getBoundingClientRect().right) / 2 - box.left;
+    tip.style.left = `${Math.max(tip.offsetWidth / 2, Math.min(box.width - tip.offsetWidth / 2, middle))}px`;
   };
-  chart.addEventListener('pointerdown', (e) => { if (e.button === 0) dragged = indexAt(e); });
-  chart.addEventListener('pointermove', (e) => { if (dragged !== null) { const to = indexAt(e); mark(to); describe(to); } });
-  addEventListener('pointercancel', () => { tip.hidden = true; });
+  // the second click of a double click zooms into the bar of the first, even if the chart was redrawn
+  chart.addEventListener('click', (e) => {
+    if (e.detail === 1) clicked = null;
+    else if (e.detail === 2 && clicked && chartData) moveChart(clicked.start, clicked.start + Math.max(clicked.width, MINUTE));
+  }, true);
+  chart.addEventListener('pointerdown', (e) => { const bar = e.button === 0 && barAt(e); dragged = bar ? { ...bar, x: e.clientX } : null; });
+  addEventListener('pointermove', (e) => { if (dragged) { const bar = barAt(e); if (bar && moved(e)) show(bar); else clear_(); } });
+  addEventListener('pointercancel', () => { dragged = null; clear_(); });
   addEventListener('pointerup', (e) => {
-    if (dragged === null) return;
-    const to = indexAt(e), from = dragged;
-    mark(null); dragged = null; tip.hidden = true;
-    if (to === null || to === from) return;        // a plain click: the bar handles it
-    const picked = $$('.timeline-bar', chart).slice(Math.min(from, to), Math.max(from, to) + 1);
-    if (picked.every((bar) => bar.classList.contains('is-empty'))) return;
-    const first = Date.parse(chart.bars[Math.min(from, to)].start);
-    const last = Date.parse(chart.bars[Math.max(from, to)].start);
+    if (!dragged) return;
+    const bar = barAt(e);
+    const range = bar && moved(e) && bar.start !== dragged.start ? span(bar) : null;
+    dragged = null; clear_();
+    if (!range) return;        // a plain click: the bar handles it
+    const picked = $$('.timeline-bar', chart).filter((_, i) => { const t = Date.parse(chart.bars[i].start); return t >= range.from && t < range.to; });
+    if (picked.every((node) => node.classList.contains('is-empty'))) return;
     keepView = true;
-    zoomTo(new Date(first), new Date(last + chart.width * 1000));
+    zoomTo(new Date(range.from), new Date(range.to));
   });
 }

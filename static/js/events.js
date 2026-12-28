@@ -695,15 +695,20 @@ function startOver(moving = false) {
 /* ---------- the chart can be hidden; the choice is remembered ---------- */
 function setupChartToggle() {
   const button = $('#chartToggle');
-  const show = (on) => {
-    $('#timelinePanel').hidden = !on;
+  const show = (on, animate = false) => {
+    const panel = $('#timelinePanel');
+    panel.getAnimations().forEach((a) => a.cancel());
+    const slide = [{ height: '0px', opacity: 0, overflow: 'hidden' }, { height: `${panel.offsetHeight || 140}px`, opacity: 1, overflow: 'hidden' }];
+    if (!animate || !moves()) panel.hidden = !on;
+    else if (on) { panel.hidden = false; slide[1].height = `${panel.offsetHeight}px`; panel.animate(slide, { duration: 220, easing: 'ease-out' }); }
+    else panel.animate(slide.reverse(), { duration: 180, easing: 'ease-in' }).onfinish = () => { panel.hidden = true; };
     button.setAttribute('aria-pressed', String(on));
     button.title = on ? 'Hide the chart' : 'Show the chart';
   };
   show(safeStorage((s) => s.getItem('eventChart')) !== 'off');
   button.addEventListener('click', () => {
-    const on = $('#timelinePanel').hidden;
-    show(on);
+    const on = button.getAttribute('aria-pressed') !== 'true';
+    show(on, true);
     safeStorage((s) => s.setItem('eventChart', on ? 'on' : 'off'));
   });
 }

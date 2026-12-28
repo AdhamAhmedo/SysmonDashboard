@@ -12,6 +12,8 @@ const Scroller = (() => {
   const RUN = 5;          // neighbouring chunks fetched with one request
   const PARALLEL = 2;     // requests at once
   const SPARE = 30;       // rows drawn above and below the view
+  const STEP = 20;        // the drawn part moves this many rows at a time, not with every row
+  const made = new Map(); // row number -> {event, node}: rows already built are used again
   const AHEAD = 250;      // read on when this close to the last known row
 
   let chunks = [];        // { cursor, count, events | null, loading, failed }
@@ -30,6 +32,7 @@ const Scroller = (() => {
   let drawn = '';
   let target = -1;        // the row asked for with #number, marked until the list is read again
   let frame = 0;
+  let told = '';
 
   const wrap = () => $('#tableWrap');
   const total = () => chunks.reduce((sum, chunk) => sum + chunk.count, 0);
@@ -157,6 +160,9 @@ const Scroller = (() => {
     state.more = more;
     draw(force);
     if (!sized && $('#eventRows tr.clickable-row')) { fixWidths(); draw(true); }
+    const now = `${drawn}:${held()}:${reading}:${paused}:${more}`;
+    if (!force && now === told) return;       // nothing changed: the list and the counts stay
+    told = now;
     state.events.length = 0;
     state.events.push(...chunks.flatMap((chunk) => chunk.events || []));
     renderMeta(reading && !rows);      // reading ahead is not announced
@@ -179,8 +185,8 @@ const Scroller = (() => {
       return;
     }
     const { first, last } = view();
-    const from = Math.max(0, first - SPARE);
-    const to = Math.min(rows, last + SPARE);
+    const from = Math.max(0, Math.floor((first - SPARE) / STEP) * STEP);
+    const to = Math.min(rows, Math.ceil((last + SPARE) / STEP) * STEP);
     const loaded = [];
     for (let row = from; row < to; row++) {
       const index = chunkAt(row);
@@ -196,16 +202,18 @@ const Scroller = (() => {
     const nodes = [spacer(from * rowHeight, columns.length)];
     loaded.forEach((event, i) => {
       const row = from + i;
-      const node = event ? eventRow(event, row + 1, columns, colors, () => open(row))
+      const old = made.get(row);
+      const node = event ? (old?.event === event ? old.node : eventRow(event, row + 1, columns, colors, () => open(row)))
         : noteRow(event === false ? 'No longer in the log.' : 'Loading…', columns.length);
       node.dataset.row = row;
-      if (row === target) node.classList.add('is-target');
+      if (event) { made.set(row, { event, node }); if (row === target) node.classList.add('is-target'); else if (old?.node === node && old.target) node.classList.remove('is-target'); made.get(row).target = row === target; }
       if (!event) node.style.height = `${rowHeight}px`;
       nodes.push(node);
     });
     nodes.push(spacer((rows - to) * rowHeight, columns.length));
     if (waiting) nodes.push(noteRow(paused ? 'Stopped. Select to continue.' : 'Loading…', columns.length, paused ? () => resume() : null));
     body.replaceChildren(...nodes);
+    made.forEach((_, row) => { if (row < from || row >= to) made.delete(row); });
     if (focused !== undefined) body.querySelector(`tr[data-row="${focused}"]`)?.focus({ preventScroll: true });
   }
 
@@ -234,6 +242,7 @@ const Scroller = (() => {
   }
 
   function freshTable() {
+    made.clear();
     const table = $('.event-table');
     table.classList.remove('is-fixed');
     table.style.width = '';
@@ -248,6 +257,18 @@ const Scroller = (() => {
     draw(true);
     fixWidths();
     draw(true);
+  }
+
+  /* The list as it is now, to show it again after visiting another page. */
+  const keep = () => (filters && total() ? { filters, chunks: chunks.map((c) => ({ ...c, loading: false, failed: false })), next, more, anchor, top: wrap().scrollTop, scanned: state.scanned, highlight: state.highlight } : null);
+  function restore(kept) {
+    generation += 1;
+    ({ filters, chunks, next, more, anchor } = kept);
+    paused = false; reading = false; active = 0; drawn = ''; told = ''; target = -1; heading = 1;
+    Object.assign(state, { scanned: kept.scanned, highlight: kept.highlight, capped: false, failed: false, stopped: false, stop: false, more, searching: false });
+    redraw();
+    wrap().scrollTop = lastTop = kept.top;
+    update(true);
   }
 
   function resume() { paused = false; state.stop = false; state.failed = false; chunks.forEach((c) => { c.failed = false; }); update(true); }
@@ -334,5 +355,5 @@ const Scroller = (() => {
     addEventListener('resize', debounce(() => update(true), 200));
   }
 
-  return { setup, start, jump, show, indexed, stop, redraw, resume, CHUNK, total, held, filters: () => filters };
+  return { setup, keep, restore, start, jump, show, indexed, stop, redraw, resume, CHUNK, total, held, filters: () => filters };
 })();

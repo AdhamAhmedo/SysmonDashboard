@@ -755,15 +755,22 @@ async function showMarked() {
 /* Leaving the page keeps the list; coming back shows it again without a new search. */
 const pageKey = () => pageParams(state.applied || readFilters(), $('#pageSize').value, null).toString();
 function keepPage() {
-  if (scrollMode() || state.searching || !state.events.length) { sessionStorage.removeItem('keptPage'); return; }
+  const scroll = scrollMode() ? Scroller.keep() : null;
+  if (!scroll && (scrollMode() || state.searching || !state.events.length)) { sessionStorage.removeItem('keptPage'); return; }
   const { page, cursors, offsets, events, nextCursor, more, capped, scanned } = state;
-  try { sessionStorage.setItem('keptPage', JSON.stringify({ key: pageKey(), top: $('#tableWrap').scrollTop, page, cursors, offsets, events, nextCursor, more, capped, scanned })); } catch (error) { /* too large: searched again next time */ }
+  try { sessionStorage.setItem('keptPage', JSON.stringify(scroll ? { key: pageKey(), scroll } : { key: pageKey(), top: $('#tableWrap').scrollTop, page, cursors, offsets, events, nextCursor, more, capped, scanned })); } catch (error) { /* too large: searched again next time */ }
 }
 function restorePage(link) {
-  if (link.has('alert') || link.has('record') || scrollMode() || performance.getEntriesByType('navigation')[0]?.type === 'reload') return false;
+  if (link.has('alert') || link.has('record') || performance.getEntriesByType('navigation')[0]?.type === 'reload') return false;
   try {
-    const { key, top, ...kept } = JSON.parse(sessionStorage.getItem('keptPage'));
-    if (key !== pageKey()) return false;
+    const { key, top, scroll, ...kept } = JSON.parse(sessionStorage.getItem('keptPage'));
+    if (key !== pageKey() || Boolean(scroll) !== scrollMode()) return false;
+    if (scroll) {
+      state.applied = scroll.filters;
+      renderColorKey(); applyTint($('.event-table'), $('#filterForm').dataset.colorStrength);
+      Scroller.restore(scroll);
+      return true;
+    }
     Object.assign(state, kept);
     state.highlight = state.highlight || parseTerms($('#searchInput').value);
   } catch (error) { return false; }

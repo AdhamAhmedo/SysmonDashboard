@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.17.9 - 2026-12-28
+
+Smoother continuous scrolling.
+
+### Fixed
+- **Scrolling:** The list is updated in steps of rows, not at every row, and rows already drawn are used again.
+- **Coming Back:** With continuous scrolling, the list returns to the same place without reading it again.
+
 ## 2.17.8 - 2026-12-28
 
 Chart fixes on the Events page.

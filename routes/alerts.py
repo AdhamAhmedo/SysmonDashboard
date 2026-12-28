@@ -263,7 +263,7 @@ def archives_change():
     elif action == "move_folder":
         archive_service.move_folder(str(body.get("id")), folder)
     elif action == "delete_folder":
-        archive_service.delete_folder(str(body.get("id")))
+        archive_service.delete_folder(str(body.get("id")), force=body.get("force") is True)
     elif action == "move_alerts":
         result["moved"] = archive_service.move_alerts(ids or [], folder)
     elif action == "archive":

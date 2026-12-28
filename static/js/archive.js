@@ -9,22 +9,39 @@ async function act(body) {
   load();
 }
 
-function tile(id, name, count, actions) {
+function tile(id, name, count, menu) {
   return h('div', { class: 'archive-tile' },
-    h('button', { class: 'archive-open', type: 'button', onClick: () => open(id) },
-      h('strong', null, name), h('small', null, `${formatNumber(count)} alerts`)), actions);
+    h('button', { class: 'archive-open', type: 'button', title: name, onClick: () => open(id) },
+      h('span', { class: 'folder-icon', 'aria-hidden': 'true' }), h('strong', null, name), h('small', null, `${formatNumber(count)} alerts`)), menu);
 }
 
-function folderActions(folder, empty) {
-  const small = (label, onClick) => h('button', { class: 'button button-ghost button-small', type: 'button', onClick }, label);
-  return h('div', { class: 'archive-actions' },
-    small('Rename', () => renameFolder(folder)),
-    small('Move', async () => {
+/* The archive and every archive inside it. */
+function within(id) { return [id, ...V.folders.filter((f) => f.parent === id).flatMap((f) => within(f.id))]; }
+
+async function removeFolder(folder) {
+  const ids = within(folder.id);
+  const alerts = V.folders.filter((f) => ids.includes(f.id)).reduce((sum, f) => sum + f.count, 0);
+  const force = alerts > 0 || ids.length > 1;
+  if (force && !(await confirmAction({ title: `Delete “${folder.name}” and everything in it?`,
+    message: `${formatNumber(alerts)} alerts and ${formatNumber(ids.length - 1)} archives inside it will be permanently deleted.`,
+    confirmLabel: 'Force delete', danger: true }))) return;
+  act({ action: 'delete_folder', id: folder.id, force });
+}
+
+function folderMenu(folder) {
+  const menu = h('details', { class: 'card-menu' });
+  const item = (label, onClick, extra = '') => h('button', { class: `button button-ghost button-small ${extra}`, type: 'button', onClick: () => { menu.open = false; onClick(); } }, label);
+  menu.append(h('summary', { 'aria-label': `Actions for ${folder.name}`, title: 'Actions' }, '⋮'), h('div', { class: 'card-menu-list' },
+    item('Rename', () => renameFolder(folder)),
+    item('Move', async () => {
       const to = await chooseArchive({ title: `Move “${folder.name}”`, topLabel: 'Top level', exclude: folder.id });
       if (to !== null) act({ action: 'move_folder', id: folder.id, folder: to });
     }),
-    empty ? small('Remove', () => act({ action: 'delete_folder', id: folder.id })) : null);
+    item('Delete', () => removeFolder(folder), 'is-danger')));
+  return menu;
 }
+
+const viewName = () => safeStorage((s) => s.getItem('archiveView')) || 'folders';
 
 function renameFolder(folder) {
   const dialog = h('dialog', { class: 'modal', 'aria-labelledby': 'renameTitle' });
@@ -63,12 +80,18 @@ function draw(data) {
   const here = V.folders.find((f) => f.id === V.folder);
   const crumbs = [];
   for (let f = here; f; f = V.folders.find((x) => x.id === f.parent)) crumbs.unshift(f);
-  const crumb = (label, id) => h('button', { class: 'button button-ghost button-small', type: 'button', onClick: () => open(id) }, label);
+  const crumb = (label, id) => h('button', { class: `button button-ghost button-small${id === V.folder ? ' is-here' : ''}`, type: 'button', title: label, 'aria-current': id === V.folder ? 'location' : null, onClick: () => open(id) }, label);
   $('#archivePath').replaceChildren(crumb('All archives', null),
     ...(V.folder === '' ? [crumb('Unsorted', '')] : crumbs.map((f) => crumb(f.name, f.id))));
+  const view = h('select', { class: 'select-control archive-view', id: 'archiveView', 'aria-label': 'View' },
+    [['folders', 'Folders'], ['grid', 'Grid'], ['list', 'List']].map(([v, t]) => h('option', { value: v }, t)));
+  view.value = viewName();
+  view.addEventListener('change', () => { safeStorage((s) => s.setItem('archiveView', view.value)); $('#archiveTiles').dataset.view = view.value; });
+  $('#archivePath').append(view);
+  $('#archiveTiles').dataset.view = viewName();
   const inside = V.folders.filter((f) => f.parent === (V.folder || '') && V.folder !== '');
   const children = top ? V.folders.filter((f) => !f.parent) : inside;
-  const tiles = children.map((f) => tile(f.id, f.name, f.count, folderActions(f, !f.count && !V.folders.some((x) => x.parent === f.id))));
+  const tiles = children.map((f) => tile(f.id, f.name, f.count, folderMenu(f)));
   if (top && data.unsorted) tiles.push(tile('', 'Unsorted', data.unsorted));
   $('#archiveTiles').replaceChildren(...(tiles.length || !top ? tiles : [h('div', { class: 'empty-state' }, 'No archives.')]));
   $('#archiveBar').hidden = top;
@@ -115,5 +138,6 @@ document.addEventListener('DOMContentLoaded', () => {
       draw({ folders: V.folders, alerts: V.alerts, unsorted: V.unsorted });
     }
   }, { passive: true });
+  document.addEventListener('click', (e) => $$('.card-menu[open]').forEach((m) => { if (!m.contains(e.target)) m.open = false; }));
   load();
 });

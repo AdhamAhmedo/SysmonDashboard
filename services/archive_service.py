@@ -81,8 +81,22 @@ def move_folder(folder_id, parent):
         A._write_json(_file(), items)
 
 
-def delete_folder(folder_id):
-    """Only an empty archive can be removed, so no alert is ever lost here."""
+def delete_folder(folder_id, force=False):
+    """An archive with something inside is removed only with ``force``, together with all of it."""
+    if force:
+        _require(folder_id or "-")
+        inside = {folder_id}
+        while True:
+            more = {f["id"] for f in folders() if f.get("parent") in inside} - inside
+            if not more:
+                break
+            inside |= more
+        ids = [a["id"] for a in _alerts() if a.get("archive") in inside and a.get("id")]
+        if ids:
+            A.delete_alerts(ids)
+        with A._lock:
+            A._write_json(_file(), [f for f in folders() if f["id"] not in inside])
+        return
     with A._lock:
         items = folders()
         if any(f["parent"] == folder_id for f in items) or any(a.get("archive") == folder_id for a in _alerts()):

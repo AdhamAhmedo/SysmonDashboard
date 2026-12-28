@@ -216,7 +216,6 @@ function applyBulkBar() {
   $('#bulkBar').hidden = S.selected.size === 0;
   $('#bulkCount').textContent = `${S.selected.size} selected`;
   $('#selectAll').checked = S.alerts.length > 0 && S.alerts.every((a) => S.selected.has(a.id));
-  $('#archiveAll').hidden = !$('#selectAll').checked;      // offered only after Select all
 }
 
 const statusChip = (status) => h('span', { class: `status-chip ${status}` }, status);
@@ -393,8 +392,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.addEventListener('scroll', moreRows, { passive: true });
   $('#severityFilter').addEventListener('change', loadHistory);
   $('#statusFilter').addEventListener('change', loadHistory);
-    $('#archiveAll').addEventListener('click', () => archiveAlerts(null));
-  $('#bulkArchive').addEventListener('click', () => archiveAlerts([...S.selected]));
+  $('#bulkArchive').addEventListener('click', () => archiveAlerts(S.selected.size === S.total ? null : [...S.selected]));   // null: all, as "Archive all" did
   $('#deleteArchive').addEventListener('click', deleteArchive);
   $('#importRules').addEventListener('change', importRules);
   $$('[data-bulk]').forEach((b) => b.addEventListener('click', () => bulk(b.dataset.bulk)));

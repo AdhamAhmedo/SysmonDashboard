@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.17.10 - 2026-12-28
+
+Easier archives.
+
+### Changed
+- **Archive Dialog:** Name first, then an existing archive if wanted, or a new one inside another archive.
+- **Status Buttons:** Reviewing, Resolved and Ignored each have a color.
+- **Archive Page:** The current location is highlighted, and folders show as icons, a grid or a list.
+- **Archive Menu:** Rename, Move and Delete are in a menu on each archive.
+- **Long Names:** Kept inside tiles, the path and drop-down lists.
+
+### Added
+- **Force Delete:** An archive can be deleted with everything inside it, after a confirmation.
+
+### Removed
+- **Archive All:** Use **Select all**, then **Archive**.
+
 ## 2.17.9 - 2026-12-28
 
 Smoother continuous scrolling.

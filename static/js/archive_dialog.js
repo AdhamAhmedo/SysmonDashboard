@@ -15,18 +15,27 @@ async function chooseArchive({ title, allowNew = false, onlyNew = false, topLabe
   return new Promise((resolve) => {
     const dialog = h('dialog', { class: 'modal', 'aria-labelledby': 'archiveTitle' });
     const finish = (value) => { dialog.close(); dialog.remove(); resolve(value); };
-    const options = [...(allowNew ? [['new', 'None']] : []), ['', topLabel],
-      ...folders.filter((f) => f.id !== exclude).map((f) => [f.id, archivePath(folders, f)])];
-    const where = h('select', { class: 'select-control full-width', id: 'archiveWhere' }, options.map(([v, t]) => h('option', { value: v }, t)));
+    const short = (text) => (text.length > 60 ? `…${text.slice(-59)}` : text);
+    const list = folders.filter((f) => f.id !== exclude).map((f) => [f.id, short(archivePath(folders, f))]);
+    const select = (id, options) => h('select', { class: 'select-control full-width', id }, options.map(([v, t]) => h('option', { value: v }, t)));
+    const where = select('archiveWhere', [...(allowNew ? [['new', 'None']] : []), ['', topLabel], ...list]);
+    const inside = select('archiveInside', list);
+    const nested = h('input', { type: 'checkbox', id: 'archiveNested' });
     const name = h('input', { onFocus: (e) => e.target.select(), class: 'text-control', id: 'archiveName', maxlength: '80', value: `Alerts ${new Date().toLocaleDateString('en-CA')}` });
-    const fields = h('div', { hidden: !allowNew && !onlyNew }, h('label', { class: 'field-label', for: 'archiveName' }, 'Name'), name);
-    where.addEventListener('change', () => { fields.hidden = where.value !== 'new'; });
+    const label = (text, forId) => h('label', { class: 'field-label', for: forId }, text);
+    const fields = h('div', { hidden: !allowNew && !onlyNew }, label('Name', 'archiveName'), name);
+    const nest = h('div', { hidden: !list.length || (!allowNew && !onlyNew) }, h('label', { class: 'check-line' }, nested, ' Create inside another archive'), inside);
+    inside.hidden = true;
+    inside.setAttribute('aria-label', 'Inside archive');
+    nested.addEventListener('change', () => { inside.hidden = !nested.checked; });
+    where.addEventListener('change', () => { fields.hidden = where.value !== 'new'; nest.hidden = fields.hidden || !list.length; });
     const ok = async () => {
       try {
-        finish(onlyNew || where.value === 'new' ? (await archivePost({ action: 'create', name: name.value, folder: '' })).created.id : where.value);
+        finish(onlyNew || where.value === 'new' ? (await archivePost({ action: 'create', name: name.value, folder: nested.checked ? inside.value : '' })).created.id : where.value);
       } catch (error) { toast(friendly(error), 'error'); }
     };
-    dialog.append(h('h2', { id: 'archiveTitle' }, title), ...(onlyNew ? [] : [h('label', { class: 'field-label', for: 'archiveWhere' }, allowNew ? 'Existing archive' : 'Archive'), where]), fields,
+    dialog.append(h('h2', { id: 'archiveTitle' }, title), fields,
+      ...(onlyNew ? [] : [label(allowNew ? 'Or select an existing archive' : 'Archive', 'archiveWhere'), where]), nest,
       h('div', { class: 'editor-actions' }, h('button', { class: 'button button-secondary', type: 'button', onClick: () => finish(null) }, 'Cancel'),
         h('button', { class: 'button button-primary', type: 'button', id: 'archiveOk', onClick: ok }, 'OK')));
     dialog.addEventListener('cancel', (event) => { event.preventDefault(); finish(null); });

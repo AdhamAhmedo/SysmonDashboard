@@ -30,9 +30,9 @@
   /* ---------- events list: pages or scrolling, kept in this browser ---------- */
   function setupListSettings() {
     const paging = $('#eventPaging'), top = $('#eventPageTop');
-    paging.value = safeStorage((s) => s.getItem('eventPaging')) === 'scroll' ? 'scroll' : 'pages';
+    paging.value = ['scroll', 'more'].find((v) => v === safeStorage((s) => s.getItem('eventPaging'))) || 'pages';
     top.checked = safeStorage((s) => s.getItem('eventPageTop')) !== 'off';
-    const show = () => { top.disabled = paging.value === 'scroll'; };
+    const show = () => { top.disabled = paging.value !== 'pages'; };
     const pageTopShown = () => { $('#pageTopRow').hidden = paging.value !== 'pages'; };
     pageTopShown();
     paging.addEventListener('change', () => { safeStorage((s) => s.setItem('eventPaging', paging.value)); show(); pageTopShown(); });

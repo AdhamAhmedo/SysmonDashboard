@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.22.0 - 2026-12-29
+
+A third loading style and event list improvements.
+
+### Added
+- **Load More:** Adds one part at a time, by itself near the end or with the button.
+- **Column Fit:** Double-click a column edge to fit the column to its text.
+
+### Changed
+- **Loading Style:** The choices are now named **Pagination**, **Infinite scrolling** and **Load more**.
+- **End of List:** Events removed from the log no longer leave empty rows; the list ends with **End**.
+
 ## 2.21.1 - 2026-12-29
 
 Fixes for the chart, the event list, help and the archive.

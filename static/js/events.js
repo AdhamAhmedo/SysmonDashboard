@@ -21,6 +21,7 @@ let typePicker = null;
 let logPicker = null;     // only when Windows logs are on
 const split = (text) => (text ? text.split(',') : []);
 const scrollMode = () => safeStorage((s) => s.getItem('eventPaging')) === 'scroll';
+const loadMoreMode = () => safeStorage((s) => s.getItem('eventPaging')) === 'more';
 const pageFromTop = () => safeStorage((s) => s.getItem('eventPageTop')) !== 'off';
 
 /* ---------- columns ---------- */
@@ -138,6 +139,13 @@ function headCell(column) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault(); e.stopPropagation();
     setWidth(column.key, width() + (e.key === 'ArrowLeft' ? -16 : 16));
+  });
+  grip.addEventListener('dblclick', (e) => {
+    e.stopPropagation();
+    const range = document.createRange();
+    const wide = (node) => { range.selectNodeContents(node); const box = getComputedStyle(node); return range.getBoundingClientRect().width + parseFloat(box.paddingLeft) + parseFloat(box.paddingRight); };
+    const cells = $$('#eventRows tr.clickable-row').map((row) => row.cells[th.cellIndex]);
+    setWidth(column.key, Math.ceil(Math.max(wide(title) + 24, ...cells.map(wide))) + 2);
   });
   grip.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -438,6 +446,10 @@ function renderTable() {
   const rows = state.events.length
     ? state.events.map((event, index) => eventRow(event, state.offsets[state.page] + index + 1, columns, colors, () => showDetail(state.events, index)))
     : [noteRow(emptyText(), columns.length)];
+  if (loadMoreMode() && state.events.length) {
+    if (state.offsets[state.page]) rows.unshift(noteRow('Back to the start of the list', columns.length, () => startOver()));
+    rows.push(state.more ? noteRow('Load more', columns.length, loadMore) : noteRow('End', columns.length));
+  }
   applyWidths();
   $('#eventRows').replaceChildren(...rows);   // swapped in one step: the page never collapses, so it never jumps
 }
@@ -460,6 +472,8 @@ function renderMeta(searching = false) {
   $('#newerPage').disabled = state.page === 0 || searching;
   $('#olderPage').disabled = !state.more || searching;
   $('.pagination-controls').hidden = scrollMode();
+  ['#newerPage', '#pageInfo', '#olderPage'].forEach((id) => { $(id).hidden = loadMoreMode(); });
+  $$('#pageSize option').forEach((o) => { o.textContent = `${o.value} per ${loadMoreMode() ? 'load' : 'page'}`; });
   const note = $('#searchNote');
   const nodes = [];
   if (!searching && state.capped) {
@@ -494,7 +508,10 @@ async function loadPage({ append = false } = {}) {
   renderStatus();     // the busy sign shows at once
   const mine = ++state.requestId;
   state.stop = false;
-  const limit = Number(f.size);
+  // "Load more" adds one more part to what is there; the other styles fill one page.
+  const size = Number(f.size);
+  const limit = append && loadMoreMode() ? state.events.length + size : size;
+  if (!append) state.ahead = null;
   let cursor = append ? state.nextCursor : state.cursors[state.page];
   let collected = append ? [...state.events] : [];
   state.scanned = append ? state.scanned : 0;
@@ -504,7 +521,10 @@ async function loadPage({ append = false } = {}) {
   $('#searchProgress').hidden = true;
   try {
     for (;;) {
-      const data = await api(`/api/events?${pageParams(f, Math.max(1, limit - collected.length), cursor)}`);
+      const url = `/api/events?${pageParams(f, Math.max(1, limit - collected.length), cursor)}`;
+      const early = state.ahead?.url === url ? await state.ahead.answer : null;     // read ahead already
+      state.ahead = null;
+      const data = early || await api(url);
       if (mine !== state.requestId) return;
       collected = collected.concat(data.events);
       state.scanned += data.scanned;
@@ -530,6 +550,17 @@ async function loadPage({ append = false } = {}) {
   renderTable();
   renderMeta(false);
   if (state.toTop) { state.toTop = false; showTop(); }
+  readAhead(f);
+}
+/* "Load more": the next part is read before it is asked for. */
+function readAhead(f) {
+  if (!loadMoreMode() || !state.more || state.failed) return;
+  const url = `/api/events?${pageParams(f, Number(f.size), state.nextCursor)}`;
+  state.ahead = { url, answer: api(url).catch(() => null) };
+}
+function loadMore() {
+  if (!loadMoreMode() || state.searching || !state.more || $('#tableWrap').getAttribute('aria-busy') === 'true') return;
+  loadPage({ append: true });
 }
 function showTop() {
   const wrap = $('#tableWrap');
@@ -755,7 +786,7 @@ async function showMarked() {
 }
 
 /* Leaving the page keeps the list; coming back shows it again without a new search. */
-const pageKey = () => pageParams(state.applied || readFilters(), $('#pageSize').value, null).toString();
+const pageKey = () => `${safeStorage((s) => s.getItem('eventPaging'))}&${pageParams(state.applied || readFilters(), $('#pageSize').value, null)}`;
 function keepPage() {
   const scroll = scrollMode() ? Scroller.keep() : null;
   if (!scroll && (scrollMode() || state.searching || !state.events.length)) { sessionStorage.removeItem('keptPage'); return; }
@@ -834,6 +865,10 @@ document.addEventListener('DOMContentLoaded', () => {
   addEventListener('resize', debounce(() => { if (innerWidth !== width) { width = innerWidth; loadTimeline(); } }, 300));
   $('#resetFilters').addEventListener('click', () => { state.marked = null; chartRange = null; $('#filterForm').reset(); writeFilters({}); startOver(); });
   $('#refreshEvents').addEventListener('click', () => startOver());
+  $('#tableWrap').addEventListener('scroll', () => {
+    const box = $('#tableWrap');
+    if (!state.failed && !state.stopped && box.scrollHeight - box.scrollTop - box.clientHeight < 400) loadMore();
+  }, { passive: true });
   $('#olderPage').addEventListener('click', goOlder);
   $('#newerPage').addEventListener('click', goNewer);
   $('#searchInput').addEventListener('input', () => { $('#pendingSearch').hidden = true; markFields(); });

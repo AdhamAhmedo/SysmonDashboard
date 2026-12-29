@@ -135,6 +135,11 @@ const Scroller = (() => {
       if (!got) return;
       let used = 0;
       run.forEach((chunk) => { chunk.events = got.events.slice(used, used + chunk.count); used += chunk.count; chunk.loading = false; });
+      if (!got.more && !state.stop && got.events.length < used) {     // the oldest events are gone: the list ends here
+        run.forEach((chunk) => { chunk.count = chunk.events.length; });
+        chunks = chunks.slice(0, to + 1).filter((chunk) => chunk.count);
+        more = false;
+      }
       state.failed = false;
       showProblem(null);
     } catch (error) {
@@ -209,7 +214,7 @@ const Scroller = (() => {
       const row = from + i;
       const old = made.get(row);
       const node = event ? (old?.event === event ? old.node : eventRow(event, row + 1, columns, colors, () => open(row)))
-        : noteRow(event === false ? 'No longer in the log.' : 'Loading…', columns.length);
+        : noteRow(event === false ? '' : 'Loading…', columns.length);
       node.dataset.row = row;
       if (event) { made.set(row, { event, node }); if (row === target) node.classList.add('is-target'); else if (old?.node === node && old.target) node.classList.remove('is-target'); made.get(row).target = row === target; }
       if (!event) node.style.height = `${rowHeight}px`;
@@ -217,6 +222,7 @@ const Scroller = (() => {
     });
     nodes.push(spacer((rows - to) * rowHeight, columns.length));
     if (waiting) nodes.push(noteRow(paused ? 'Stopped. Select to continue.' : 'Loading…', columns.length, paused ? () => resume() : null));
+    else if (!more && to === rows && loaded[loaded.length - 1]) nodes.push(noteRow('End', columns.length));
     body.replaceChildren(...nodes);
     made.forEach((_, row) => { if (row < from || row >= to) made.delete(row); });
     if (focused !== undefined) body.querySelector(`tr[data-row="${focused}"]`)?.focus({ preventScroll: true });

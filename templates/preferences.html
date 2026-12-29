@@ -23,8 +23,8 @@
 
   <section class="panel" id="eventList">
     <div class="panel-heading"><div><h2>Events list</h2></div></div>
-    <label class="switch-row"><span>Moving through events</span><select class="select-control" id="eventPaging" aria-describedby="eventPagingHelp"><option value="pages">Pages</option><option value="scroll">Continuous scrolling</option></select></label>
-    <p class="muted switch-help" id="eventPagingHelp">Continuous scrolling loads more events before you reach the bottom.</p>
+    <label class="switch-row"><span>Loading style</span><select class="select-control" id="eventPaging" aria-describedby="eventPagingHelp"><option value="pages">Pagination</option><option value="scroll">Infinite scrolling</option><option value="more">Load more</option></select></label>
+    <p class="muted switch-help" id="eventPagingHelp">Infinite scrolling covers the whole list. Load more adds one part at a time, by itself near the end or with the button.</p>
     <label class="switch-row" id="pageTopRow"><span>Start each new page at the top</span><input type="checkbox" role="switch" class="switch" id="eventPageTop"></label>
   </section>
 

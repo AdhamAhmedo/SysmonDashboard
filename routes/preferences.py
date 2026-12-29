@@ -35,7 +35,7 @@ def storage_delete():
 @preferences_bp.route("/api/colors", methods=["GET"])
 @api
 def colors():
-    return jsonify({"success": True, "rules": color_rules.load()})
+    return jsonify({"success": True, "rules": color_rules.load(), "builtins": color_rules.BUILT_IN})
 
 
 @preferences_bp.route("/api/colors", methods=["PUT"])

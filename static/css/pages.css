@@ -856,8 +856,17 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 @media (prefers-reduced-motion: reduce) { .storage-part, .storage-row, #storageTip, #storageRoot [data-part].is-removing { transition: none; } }
 
 /* color rules */
-.color-rule, .color-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
-.color-rule .color-filter, .color-tools .text-control { flex: 1; min-width: 160px; }
+.color-rule, .color-tools { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.color-tools { flex-direction: column; align-items: stretch; }
+.color-rule .color-filter { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: all; cursor: text; }
+.color-off { font-size: 12px; color: var(--muted); }
+.color-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.swatch-input { width: 22px; height: 22px; padding: 0; border: 2px solid var(--border); border-radius: 50%; overflow: hidden; background: none; cursor: pointer; }
+.swatch-input::-webkit-color-swatch-wrapper { padding: 0; }
+.swatch-input::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.swatch-input::-moz-color-swatch { border: 0; border-radius: 50%; }
+.rule-menu summary { color: inherit; }
+.rule-menu .color-menu { color: var(--text); }
 
 .page-number { display: inline-block; min-width: 1ch; padding: 0 2px; border-radius: 4px; cursor: text; }
 .page-number:focus { background: rgba(75,145,255,.18); }
@@ -952,9 +961,8 @@ dialog.rule-modal #moreOptions > summary { display: list-item; width: 100%; padd
 
 /* Color rules: the chosen color exactly (at intensity 100), in Events and in Settings. */
 #eventRows tr.painted-row td, .color-rule.painted-row, .color-sample.painted-row, .color-others .painted-row { background: color-mix(in srgb, var(--paint) var(--strength), #0f1b2c); color: var(--ink); }
-#eventRows tr.painted-row td *, .color-rule.painted-row .rule-switch, .color-rule.painted-row .style-choice, .color-rule.painted-row .color-filter, .color-rule.painted-row .drag-handle, .color-rule.painted-row .color-delete { color: var(--ink); }
+#eventRows tr.painted-row td *, .color-rule.painted-row .color-filter, .color-rule.painted-row .drag-handle, .color-rule.painted-row .color-off, .color-rule.painted-row .rule-menu summary { color: var(--ink); }
 #eventRows tr.painted-row td .badge, #eventRows tr.painted-row td .event-id { background: transparent; border-color: currentColor; }
-.color-rule.painted-row .color-filter { background: transparent; border-color: currentColor; }
 #eventRows tr.painted-text td, #eventRows tr.painted-text td *, .color-rule.painted-text .color-filter, .color-sample.painted-text, .color-others .painted-text { color: var(--paint); }
 .color-rule { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); }
 .drag-handle { background: none; border: 0; color: inherit; cursor: grab; font-size: 16px; }
@@ -964,8 +972,13 @@ dialog.rule-modal #moreOptions > summary { display: list-item; width: 100%; padd
 .color-menu { min-width: 260px; gap: 6px; padding: 8px; }
 .color-sample { padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); margin: 6px 0; }
 .color-warning { color: #ffd27a; min-height: 1em; margin: 4px 0; font-size: 12px; }
-.color-others { list-style: none; margin: 4px 0; padding: 0; max-height: 120px; overflow-y: auto; font-size: 12px; }
-.color-others li { padding: 3px 8px; }
+.color-others { list-style: none; margin: 4px 0; padding: 0; max-height: 130px; overflow-y: auto; font-size: 12px; }
+.color-others li { height: 26px; line-height: 26px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.color-others li.is-same { outline: 2px solid #ffd27a; outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .color-others li.is-same { animation: same-color 1.8s ease-in-out infinite; }
+  @keyframes same-color { 50% { outline-color: transparent; } }
+}
 dialog.color-modal .text-control { width: 100%; margin-bottom: 6px; }
 
 /* Settings: the title stays with the categories. Export is centred like Settings. */

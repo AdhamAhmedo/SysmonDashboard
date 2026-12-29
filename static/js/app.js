@@ -47,16 +47,22 @@ const GLOSSARY = {
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
-/* A color rule on a line: the chosen color, with black or white letters, whichever reads better on it. */
+/* A color rule on a line: a row color, a text color, or both. Without a text color, black or white
+   letters are used, whichever reads better on the row color. */
 function paintRow(node, paint) {
+  node.classList.remove('painted-row', 'painted-text');
+  if (!paint.row) {
+    if (paint.text) { node.classList.add('painted-text'); node.style.setProperty('--paint', paint.text); }
+    return;
+  }
   const strength = (paint.strength ?? 100) / 100;
-  node.classList.add(paint.style === 'text' ? 'painted-text' : 'painted-row');
   const behind = [15, 27, 44];        // the panel behind the color
-  const light = [1, 3, 5].map((at, i) => (parseInt(paint.color.slice(at, at + 2), 16) * strength + behind[i] * (1 - strength)) / 255)
+  const light = [1, 3, 5].map((at, i) => (parseInt(paint.row.slice(at, at + 2), 16) * strength + behind[i] * (1 - strength)) / 255)
     .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-  node.style.setProperty('--paint', paint.color);
+  node.classList.add('painted-row');
+  node.style.setProperty('--paint', paint.row);
   node.style.setProperty('--strength', `${strength * 100}%`);
-  node.style.setProperty('--ink', light > 0.179 ? '#000' : '#fff');
+  node.style.setProperty('--ink', paint.text || (light > 0.179 ? '#000' : '#fff'));
 }
 
 /* Settings > Events view: row size and column borders, on every events table. */

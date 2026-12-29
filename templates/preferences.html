@@ -69,13 +69,13 @@
     <div class="settings-section" id="colors" data-section="colors" hidden>
       <section class="panel">
         <div class="panel-heading"><div><h2>Event colors</h2><p class="muted">If two rules match the same event, the upper rule gives the color. Drag ⠿ to change the order.</p></div>
+          <div class="heading-actions"><button class="button button-primary button-small" id="colorAdd" type="button">+ Add rule</button>
           <details class="card-menu"><summary aria-label="Color options" title="Color options">⋮</summary><div class="card-menu-list color-menu">
             <label class="rule-switch"><input type="checkbox" role="switch" id="builtinColors"> Built-in colors for common events</label>
             <button class="button button-ghost button-small" id="colorExport" type="button">Export</button>
             <label class="button button-ghost button-small">Import…<input class="sr-only" id="colorImport" type="file" accept=".json,application/json"></label>
-          </div></details></div>
+          </div></details></div></div>
         <div id="colorList"></div>
-        <div class="color-tools"><button class="button button-primary button-small" id="colorAdd" type="button">+ Add rule</button></div>
       </section>
     </div>
 

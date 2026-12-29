@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.25.0 - 2026-12-29
+
+Event colors are simpler to read and change.
+
+### Added
+- **Row and Text Color:** A rule can have a row color, a text color, or both.
+- **More Built-in Colors:** Critical events such as process tampering, cleared logs and new services.
+
+### Changed
+- **Built-in Colors:** On until you change the color rules.
+- **Rule List:** Each rule shows its filter and color; **⋮** holds on/off, colors, intensity, **Edit** and **Remove**.
+- **Intensity:** Shows while you drag.
+- **Add Rule:** Moved to the top. A rule with the same color pulses, in a list of five rows.
+
 ## 2.24.0 - 2026-12-29
 
 Easier rule writing and a cleaner archive.

@@ -79,8 +79,8 @@
         <button class="button button-secondary button-small" id="fromLibrary" type="button">From library…</button></div>
       <form id="ruleForm" novalidate>
         <div class="rule-body">
-        <label class="field-label" for="ruleName">Name</label>
-        <input class="text-control" id="ruleName" maxlength="100" placeholder="For example: PowerShell started from Word" required>
+        <label class="field-label" for="ruleName">Name <span class="required" aria-hidden="true">*</span></label>
+        <input class="text-control" id="ruleName" maxlength="100" aria-required="true" placeholder="For example: PowerShell started from Word" required>
         <div>
           <div><label class="field-label" for="ruleSeverity">Severity <span id="sevHelp"></span></label>
             <select class="select-control full-width" id="ruleSeverity"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="critical">Critical</option></select></div>
@@ -92,7 +92,7 @@
             <select class="select-control full-width" id="logSelect"><option value="">Add a log…</option></select>
             <div class="chip-list" id="logChips" aria-live="polite"></div><small class="muted">None added: all chosen logs</small></div>
         </div>
-        <div class="condition-heading"><span class="field-label inline">Conditions <span id="conditionHelp"></span></span><button class="button button-secondary button-small" id="addCondition" type="button">+ Add condition</button></div>
+        <div class="condition-heading"><span class="field-label inline">Conditions <span class="required" aria-hidden="true">*</span> <span id="conditionHelp"></span></span><button class="button button-secondary button-small" id="addCondition" type="button">+ Add condition</button></div>
         <div class="conditions-list" id="conditionsList"></div>
         <datalist id="fieldSuggestions"></datalist>
         <details id="moreOptions"><summary>More options</summary>

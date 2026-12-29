@@ -66,7 +66,7 @@ function renderRules() {
         h('small', null, scope),
         h('small', { class: 'rule-conditions' }, rule.conditions.map(describeCondition).join(joiner) || 'No conditions')),
       h('div', { class: 'rule-item-actions' },
-        h('label', { class: 'switch', htmlFor: toggleId, title: rule.enabled ? 'Turn off' : 'Turn on' },
+        h('label', { class: 'switch', htmlFor: toggleId },
           h('input', { type: 'checkbox', id: toggleId, checked: rule.enabled, 'aria-label': `Rule “${rule.name}” is ${rule.enabled ? 'on' : 'off'}`, onChange: (e) => toggleRule(index, e.target.checked) }),
           h('span', { class: 'switch-track', 'aria-hidden': 'true' })),
         h('button', { class: 'button button-secondary button-small', type: 'button', onClick: () => openEditor(index) }, 'Edit'),
@@ -99,9 +99,9 @@ function conditionRow(c) {
   const operatorSelect = h('select', { class: 'select-control cond-operator', 'aria-label': 'Operator' },
     S.operators.map((o) => h('option', { value: o.name, selected: o.name === (c.operator || 'contains') }, o.label)));
   return h('div', { class: 'condition-row' },
-    h('input', { class: 'text-control cond-field', list: 'fieldSuggestions', value: c.field || '', placeholder: 'Field, e.g. Image', 'aria-label': 'Field', maxlength: 64 }),
-    operatorSelect, h('input', { class: 'text-control cond-value', value: c.value || '', placeholder: 'Value', 'aria-label': 'Value', maxlength: 500 }),
-    h('button', { class: 'remove-condition', type: 'button', 'aria-label': 'Remove this condition', onClick: (e) => e.currentTarget.parentElement.remove() }, '×'));
+    h('div', { class: 'cell' }, h('input', { class: 'text-control cond-field', list: 'fieldSuggestions', value: c.field || '', placeholder: 'Field, e.g. Image *', 'aria-label': 'Field', 'aria-required': 'true', maxlength: 64 })),
+    operatorSelect, h('div', { class: 'cell' }, h('input', { class: 'text-control cond-value', value: c.value || '', placeholder: 'Value *', 'aria-label': 'Value', 'aria-required': 'true', maxlength: 500 })),
+    h('button', { class: 'remove-condition', type: 'button', 'aria-label': 'Remove this condition', onClick: (e) => { e.currentTarget.parentElement.remove(); checkRule(); } }, '×'));
 }
 
 function renderTypeChoices() {
@@ -116,10 +116,47 @@ function renderTypeChoices() {
     h('button', { type: 'button', 'aria-label': `Remove log ${logLabel(name)}`, onClick: () => { S.logs = S.logs.filter((x) => x !== name); renderTypeChoices(); } }, '×'))));
 }
 
+/* "Save rule" waits for the required fields; a field that was left empty says so beside it. */
+function fieldError(input, text) {
+  const id = input.dataset.errorId || (input.dataset.errorId = `error-${(S.errorCount = (S.errorCount || 0) + 1)}`);
+  let note = document.getElementById(id);
+  const show = Boolean(text && input.dataset.left);
+  input.setAttribute('aria-invalid', String(show));
+  if (!show) { note?.remove(); input.removeAttribute('aria-describedby'); return; }
+  if (!note) { note = h('small', { class: 'field-error', id }); input.after(note); }
+  note.textContent = text;
+  input.setAttribute('aria-describedby', id);
+}
+function checkRule() {
+  const typed = S.scopeIds.length > 0;      // with event types chosen, a condition may stay empty
+  let complete = Boolean($('#ruleName').value.trim());
+  fieldError($('#ruleName'), complete ? '' : 'Give the rule a name.');
+  const rows = $$('.condition-row', $('#conditionsList'));
+  rows.forEach((row, index) => {
+    const field = $('.cond-field', row), value = $('.cond-value', row);
+    const needed = !typed || field.value.trim() || value.value.trim();
+    fieldError(field, needed && !field.value.trim() ? 'Type a field name.' : '');
+    fieldError(value, needed && !value.value.trim() ? 'Type a value.' : '');
+    if (needed && !(field.value.trim() && value.value.trim())) complete = false;
+    $('.remove-condition', row).style.visibility = index ? '' : 'hidden';     // the first one stays
+  });
+  $('#ruleForm button[type=submit]').disabled = !complete;
+}
+/* What was typed or chosen; an empty condition row is not a change. */
+const typedRule = () => { const rule = readEditor(); rule.conditions = rule.conditions.filter((c) => c.field || c.value); return JSON.stringify(rule); };
+const ruleChanged = () => typedRule() !== S.opened;
+/* Closing with changes asks first. */
+async function leaveEditor() {
+  if (ruleChanged() && !(await confirmAction({ title: 'Discard your changes?', message: 'The rule is not saved.', confirmLabel: 'Discard', cancelLabel: 'Stay', danger: true }))) return false;
+  closeEditor();
+  return true;
+}
+
 function renderScope() {
   $('#scopeChips').replaceChildren(...S.scopeIds.map((id) => h('span', { class: 'chip' }, typeLabel(id, $('#ruleSource').value),
     h('button', { type: 'button', 'aria-label': `Remove event type ${id}`, onClick: () => { S.scopeIds = S.scopeIds.filter((x) => x !== id); renderScope(); } }, '×'))));
   $('#fieldSuggestions').replaceChildren(...fieldNamesForScope().map((n) => h('option', { value: n })));
+  if ($('#editorPanel').open) checkRule();
 }
 
 function openEditor(index, preset) {
@@ -138,8 +175,12 @@ function openEditor(index, preset) {
   $('#ruleDescription').value = S.editing.description || '';
   S.scopeIds = [...(S.editing.event_ids || [])];
   renderScope();
-  $('#conditionsList').replaceChildren(...(S.editing.conditions.length || S.scopeIds.length ? S.editing.conditions : [{}]).map(conditionRow));
+  $('#conditionsList').replaceChildren(...(S.editing.conditions.length ? S.editing.conditions : [{}]).map(conditionRow));
   $('#ruleError').hidden = true;
+  $$('#ruleForm .field-error').forEach((note) => note.remove());
+  delete $('#ruleName').dataset.left;
+  checkRule();
+  S.opened = typedRule();
   const e = S.editing;
   $('#moreOptions').open = Boolean(e.description || e.threshold || (e.event_ids || []).length || e.match === 'any');
   $('#fromLibrary').hidden = index >= 0;
@@ -384,11 +425,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   $('#showDeleted').addEventListener('click', () => { $('#moreMenu').hidden = true; $('#moreButton').setAttribute('aria-expanded', 'false'); showTab('library'); });
   $('#backToRules').addEventListener('click', () => showTab('rules'));
-  $('#cancelRule').addEventListener('click', closeEditor);
-  $('#editorPanel').addEventListener('cancel', (e) => { e.preventDefault(); closeEditor(); });
-  $('#fromLibrary').addEventListener('click', () => { closeEditor(); openTemplates(); });
+  $('#cancelRule').addEventListener('click', leaveEditor);
+  $('#ruleForm').addEventListener('input', checkRule);
+  $('#ruleForm').addEventListener('focusout', (e) => { if (e.target.matches('#ruleName, .cond-field, .cond-value')) { e.target.dataset.left = '1'; checkRule(); } });
+  addEventListener('beforeunload', (e) => { if ($('#editorPanel').open && ruleChanged()) e.preventDefault(); });
+  $('#editorPanel').addEventListener('cancel', (e) => { e.preventDefault(); leaveEditor(); });
+  $('#fromLibrary').addEventListener('click', async () => { if (await leaveEditor()) openTemplates(); });
   $('#ruleForm').addEventListener('submit', submitRule);
-  $('#addCondition').addEventListener('click', () => $('#conditionsList').append(conditionRow({})));
+  $('#addCondition').addEventListener('click', () => { $('#conditionsList').append(conditionRow({})); checkRule(); });
   window.addEventListener('scroll', moreRows, { passive: true });
   $('#severityFilter').addEventListener('change', loadHistory);
   $('#statusFilter').addEventListener('change', loadHistory);

@@ -198,7 +198,7 @@ function toast(message, type = 'info') {
 }
 
 /* ---------- accessible confirmation dialog ---------- */
-function confirmAction({ title, message, details, confirmLabel = 'Confirm', danger = false }) {
+function confirmAction({ title, message, details, confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false }) {
   return new Promise((resolve) => {
     const dialog = h('dialog', { class: 'modal', 'aria-labelledby': 'confirmTitle' });
     const finish = (result) => { dialog.close(); dialog.remove(); resolve(result); };
@@ -207,7 +207,7 @@ function confirmAction({ title, message, details, confirmLabel = 'Confirm', dang
       h('p', { class: 'muted' }, message),
       ...(details ? [h('ul', { class: 'plain-list' }, details.map((line) => h('li', null, line)))] : []),    // append() prints "null"
       h('div', { class: 'modal-actions' },
-        h('button', { class: 'button button-secondary', type: 'button', onClick: () => finish(false) }, 'Cancel'),
+        h('button', { class: 'button button-secondary', type: 'button', onClick: () => finish(false) }, cancelLabel),
         h('button', { class: `button ${danger ? 'button-danger' : 'button-primary'}`, type: 'button', onClick: () => finish(true) }, confirmLabel)),
     );
     dialog.addEventListener('cancel', (event) => { event.preventDefault(); finish(false); });
@@ -475,6 +475,14 @@ window.addEventListener('resize', () => document.querySelectorAll('.menu-popover
     owner = null;
     if (box) box.hidden = true;
   };
+  /* The text is already on screen, in full. Icons (with a text for screen readers only) keep theirs. */
+  const flat = (text) => text.replace(/\s+/g, ' ').trim().toLowerCase();
+  const isCut = (node) => node && node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 1;
+  const onlyRepeats = (node, text) => {
+    if (node.querySelector('.sr-only')) return false;
+    const inside = [node, ...node.querySelectorAll('*')];
+    return inside.some((el) => flat(el.textContent) === flat(text)) && !inside.some(isCut) && !isCut(node.parentElement);
+  };
   document.addEventListener('pointerover', (e) => {
     const target = e.target.closest?.('[title]');
     if (!target || target === owner) { if (owner && !owner.contains(e.target)) hide(); return; }
@@ -484,7 +492,7 @@ window.addEventListener('resize', () => document.querySelectorAll('.menu-popover
     target.dataset.tip = target.title;
     target.removeAttribute('title');
     timer = setTimeout(() => {
-      if (!owner?.isConnected) return;
+      if (!owner?.isConnected || onlyRepeats(owner, owner.dataset.tip)) return;
       if (!box) { box = document.createElement('div'); box.className = 'tooltip'; box.setAttribute('role', 'tooltip'); }
       (owner.closest('dialog') || document.body).append(box);
       box.textContent = owner.dataset.tip;

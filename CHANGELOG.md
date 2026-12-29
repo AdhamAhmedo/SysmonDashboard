@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.24.0 - 2026-12-29
+
+Easier rule writing and a cleaner archive.
+
+### Changed
+- **New Rule:** Required fields have a **\*** and say what is missing; **Save rule** waits until they are filled. The first condition stays.
+- **Unsaved Changes:** Closing a changed rule asks **Discard** or **Stay**.
+- **Archive Views:** Two buttons, folders and list, at **All archives** only; the grid view is gone.
+- **Archive Path:** Long paths stay on one line and are dragged sideways, with clearer arrows and a calmer current place.
+- **Hover Texts:** No longer repeat what is already readable.
+- **Reviewing Button:** Blue instead of yellow.
+
 ## 2.23.0 - 2026-12-29
 
 Chart feedback and animation.

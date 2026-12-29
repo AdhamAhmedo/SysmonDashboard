@@ -31,7 +31,7 @@ async function removeFolder(folder) {
 function folderMenu(folder) {
   const menu = h('details', { class: 'card-menu' });
   const item = (label, onClick, extra = '') => h('button', { class: `button button-ghost button-small ${extra}`, type: 'button', onClick: () => { menu.open = false; onClick(); } }, label);
-  menu.append(h('summary', { 'aria-label': `Actions for ${folder.name}`, title: 'Actions' }, '⋮'), h('div', { class: 'card-menu-list' },
+  menu.append(h('summary', { 'aria-label': `Actions for ${folder.name}` }, '⋮'), h('div', { class: 'card-menu-list' },
     item('Rename', () => renameFolder(folder)),
     item('Move', async () => {
       const to = await chooseArchive({ title: `Move “${folder.name}”`, topLabel: 'Top level', exclude: folder.id });
@@ -41,7 +41,33 @@ function folderMenu(folder) {
   return menu;
 }
 
-const viewName = () => safeStorage((s) => s.getItem('archiveView')) || 'folders';
+const viewName = () => (safeStorage((s) => s.getItem('archiveView')) === 'list' ? 'list' : 'folders');
+
+function viewSwitch() {
+  const button = ([name, label]) => {
+    const icon = $(`#viewIcons`).content.querySelector(`[data-icon="${name}"]`).cloneNode(true);
+    return h('button', { class: 'view-button', type: 'button', 'data-view': name, title: label, 'aria-label': label, 'aria-pressed': String(viewName() === name),
+      onClick: (e) => {
+        safeStorage((s) => s.setItem('archiveView', name));
+        $('#archiveTiles').dataset.view = name;
+        $$('.view-button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget)));
+      } }, icon);
+  };
+  return h('div', { class: 'archive-view', role: 'group', 'aria-label': 'View' }, [['folders', 'Folders'], ['list', 'List']].map(button));
+}
+
+/* Dragging the path moves it sideways; a drag is not a click on the name under it. */
+function dragToScroll(box) {
+  let start = null, moved = false;
+  box.addEventListener('pointerdown', (e) => { if (e.button === 0) { start = e.clientX + box.scrollLeft; moved = false; } });
+  addEventListener('pointermove', (e) => {
+    if (start === null) return;
+    if (Math.abs(start - e.clientX - box.scrollLeft) > 4) moved = true;
+    if (moved) box.scrollLeft = start - e.clientX;
+  });
+  ['pointerup', 'pointercancel'].forEach((type) => addEventListener(type, () => { start = null; }));
+  box.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+}
 
 function renameFolder(folder) {
   const dialog = h('dialog', { class: 'modal', 'aria-labelledby': 'renameTitle' });
@@ -81,13 +107,11 @@ function draw(data) {
   const crumbs = [];
   for (let f = here; f; f = V.folders.find((x) => x.id === f.parent)) crumbs.unshift(f);
   const crumb = (label, id) => h('button', { class: `button button-ghost button-small${id === V.folder ? ' is-here' : ''}`, type: 'button', title: label, 'aria-current': id === V.folder ? 'location' : null, onClick: () => open(id) }, label);
-  $('#archivePath').replaceChildren(crumb('All archives', null),
-    ...(V.folder === '' ? [crumb('Unsorted', '')] : crumbs.map((f) => crumb(f.name, f.id))));
-  const view = h('select', { class: 'select-control archive-view', id: 'archiveView', 'aria-label': 'View' },
-    [['folders', 'Folders'], ['grid', 'Grid'], ['list', 'List']].map(([v, t]) => h('option', { value: v }, t)));
-  view.value = viewName();
-  view.addEventListener('change', () => { safeStorage((s) => s.setItem('archiveView', view.value)); $('#archiveTiles').dataset.view = view.value; });
-  $('#archivePath').append(view);
+  const path = h('div', { class: 'path-crumbs' }, crumb('All archives', null),
+    V.folder === '' ? crumb('Unsorted', '') : crumbs.map((f) => crumb(f.name, f.id)));
+  dragToScroll(path);
+  $('#archivePath').replaceChildren(path, ...(top ? [viewSwitch()] : []));
+  path.scrollLeft = path.scrollWidth;       // the end of a long path: where you are
   $('#archiveTiles').dataset.view = viewName();
   const inside = V.folders.filter((f) => f.parent === (V.folder || '') && V.folder !== '');
   const children = top ? V.folders.filter((f) => !f.parent) : inside;

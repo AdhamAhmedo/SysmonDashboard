@@ -24,6 +24,10 @@
       <tbody id="archiveRows"></tbody></table>
   </div>
 </section>
+<template id="viewIcons">
+  <svg data-icon="folders" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg>
+  <svg data-icon="list" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h2M9 6h11M4 12h2M9 12h11M4 18h2M9 18h11"/></svg>
+</template>
 {% include "partials/event_drawer.html" %}
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/event_detail.js') }}"></script><script src="{{ url_for('static', filename='js/archive_dialog.js') }}"></script><script src="{{ url_for('static', filename='js/archive.js') }}"></script>{% endblock %}

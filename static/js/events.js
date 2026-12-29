@@ -423,7 +423,7 @@ const blank = () => h('span', { class: 'is-blank' });
 
 function eventRow(event, number, columns, colors, open) {
   const row = h('tr', { tabindex: '0', class: 'clickable-row', 'aria-label': `${windowsOn() ? `${event.source ? event.log : 'Sysmon'}: ` : ''}${typeName(event)} at ${formatTime(event.time)}. Press Enter for details.` },
-    h('td', { class: 'row-number' }, formatNumber(number)), columns.map((c) => cellFor(c, event)));
+    h('td', { class: 'row-number' }, formatNumber(event.number || number)), columns.map((c) => cellFor(c, event)));
   if (colors.use) row.classList.add('src-row', `c-${event.source ? colors.windows : colors.sysmon}`);
   if (state.marked && String(event.record_id) === state.marked.record && event.time === state.marked.time) row.classList.add('is-marked');
   if (event.paint) paintRow(row, event.paint);
@@ -450,6 +450,7 @@ function renderTable() {
     if (state.offsets[state.page]) rows.unshift(noteRow('Back to the start of the list', columns.length, () => startOver()));
     rows.push(state.more ? noteRow('Load more', columns.length, loadMore) : noteRow('End', columns.length));
   }
+  $('.event-table').classList.remove('has-target');
   applyWidths();
   $('#eventRows').replaceChildren(...rows);   // swapped in one step: the page never collapses, so it never jumps
 }
@@ -521,10 +522,11 @@ async function loadPage({ append = false } = {}) {
   $('#searchProgress').hidden = true;
   try {
     for (;;) {
-      const url = `/api/events?${pageParams(f, Math.max(1, limit - collected.length), cursor)}`;
+      const url = eventsUrl(f, Math.max(1, limit - collected.length), cursor);
       const early = state.ahead?.url === url ? await state.ahead.answer : null;     // read ahead already
       state.ahead = null;
       const data = early || await api(url);
+      noteNumbers(data);
       if (mine !== state.requestId) return;
       collected = collected.concat(data.events);
       state.scanned += data.scanned;
@@ -552,10 +554,42 @@ async function loadPage({ append = false } = {}) {
   if (state.toTop) { state.toTop = false; showTop(); }
   readAhead(f);
 }
+/* The address of one part of the list. A filtered list asks for its row numbers in the whole list. */
+function eventsUrl(f, limit, cursor) {
+  const params = pageParams(f, limit, cursor);
+  params.set('number', '1');
+  if (state.numberAnchor) params.set('anchor', JSON.stringify(state.numberAnchor));
+  return `/api/events?${params}`;
+}
+function noteNumbers(data) {
+  state.numbered = Boolean(data.anchor);
+  if (data.anchor) { state.numberAnchor = data.anchor; state.numberTotal = data.log_total; }
+}
+/* A jump with hidden numbers shows the number of that row, and faded ones around it. */
+function revealNumbers(on) {
+  const table = $('.event-table');
+  table.classList.toggle('has-target', on);
+  if (numbersShown()) return;
+  const longest = Math.max(1, ...$$('tr.is-target td.row-number, tr.is-near td.row-number', table).map((td) => td.textContent.length));
+  const wanted = on ? Math.max(ROW_NUMBER_WIDTH, longest * 8 + 12) : HIDDEN_NUMBER_WIDTH;
+  const col = $('colgroup col', table);
+  if (col) { col.style.width = `${wanted}px`; return; }
+  const heads = $$('#eventHead th');
+  if (!table.classList.contains('is-fixed') || !heads[0]?.style.width) return;
+  const delta = wanted - parseFloat(heads[0].style.width);
+  heads[0].style.width = `${wanted}px`;
+  const last = heads[heads.length - 1];
+  last.style.width = `${parseFloat(last.style.width) - delta}px`;
+}
+function markNear(rows, index) {
+  rows[index]?.classList.add('is-target');
+  [-2, -1, 1, 2].forEach((step) => rows[index + step]?.classList.add('is-near'));
+  revealNumbers(true);
+}
 /* "Load more": the next part is read before it is asked for. */
 function readAhead(f) {
   if (!loadMoreMode() || !state.more || state.failed) return;
-  const url = `/api/events?${pageParams(f, Number(f.size), state.nextCursor)}`;
+  const url = eventsUrl(f, Number(f.size), state.nextCursor);
   state.ahead = { url, answer: api(url).catch(() => null) };
 }
 function loadMore() {
@@ -577,9 +611,10 @@ function pinned(f) {
   return { ...f, mode: 'custom', from: new Date(Date.now() - Number(f.mode) * 60000).toISOString(), to: '' };
 }
 /* Where a row is, from the index of the log: nothing is read, so any row is as quick as the first. */
-function findPlace(f, row, anchor) {
+function findPlace(f, row, anchor, at) {
   const params = pageParams(f, 1, null);
   params.set('row', String(row));
+  if (at) params.set('at', String(at));
   if (anchor) params.set('anchor', JSON.stringify(anchor));
   return api(`/api/events/place?${params}`);
 }
@@ -605,7 +640,8 @@ function showPageNumber(busy) {
 async function goToRow(wanted) {
   const f = state.applied || readFilters();
   const step = scrollMode() ? Scroller.CHUNK : Number(f.size);
-  if (!f.q && scrollMode() && Scroller.indexed()) { Scroller.show(wanted); return; }
+  const byLog = state.numbered;      // filtered: "#" means the number in the whole list
+  if (!byLog && !f.q && scrollMode() && Scroller.indexed()) { Scroller.show(wanted); return; }
   const mine = ++state.requestId;
   if (scrollMode()) Scroller.stop();
   state.searching = true; state.stop = false; renderStatus();
@@ -618,27 +654,28 @@ async function goToRow(wanted) {
     if (!f.q) {
       const filters = pinned(f);
       for (;;) {
-        place = await findPlace(filters, 0);
+        place = await findPlace(filters, 0, null, byLog ? wanted : null);
         if (!current()) return;
         if (place.done) break;                       // only while a large log is counted for the first time
         progress(`Counting events… ${formatNumber(place.total)}`);
         await new Promise((resolve) => { setTimeout(resolve, 300); });
       }
-      number = Math.min(wanted, place.total);
+      number = byLog && place.found !== null ? place.found + 1 : Math.min(wanted, place.total);
       if (number) place = { ...(await findPlace(filters, Math.floor((number - 1) / step) * step, place.anchor)), total: place.total };
     } else {
       // Search text has to be read; never further than the number of matches, when that is known.
-      if (matches.active && !matches.busy && !matches.failed) number = Math.min(wanted, matches.count);
+      if (!byLog && matches.active && !matches.busy && !matches.failed) number = Math.min(wanted, matches.count);
       let cursor = null, found = 0;
       while (found < number) {
         const params = pageParams(f, 1, cursor);
         params.set('step', String(step));
         params.set('want', String(number - found));
+        if (byLog) { params.set('at', String(wanted)); params.set('anchor', JSON.stringify(state.numberAnchor)); }
         const data = await api(`/api/events/positions?${params}`);
         if (!current()) return;
         cursors.push(...data.cursors);
         found += data.matched; cursor = data.next_cursor;
-        if (data.done) break;
+        if (data.done || data.reached) break;
         progress(`Searching the text up to #${formatNumber(number)} · ${formatNumber(found)}`);
       }
       number = Math.min(number, found);
@@ -646,7 +683,7 @@ async function goToRow(wanted) {
   } catch (error) { toast(friendly(error), 'error'); giveUp(); return; }
   if (!current()) return;
   if (!number) { toast('There are no events in this list.', 'info'); giveUp(); return; }
-  if (number < wanted) toast(`The list ends at #${formatNumber(number)}.`, 'info');
+  if (!byLog && number < wanted) toast(`The list ends at #${formatNumber(number)}.`, 'info');
   $('#searchProgress').hidden = true;
   state.searching = false;
   if (scrollMode()) {
@@ -660,7 +697,7 @@ async function goToRow(wanted) {
   state.page = page;
   await loadPage();
   const row = $$('#eventRows tr.clickable-row')[number - 1 - page * step];
-  row?.classList.add('is-target');
+  markNear($$('#eventRows tr.clickable-row'), number - 1 - page * step);
   row?.scrollIntoView({ block: 'center' });
   row?.focus({ preventScroll: true });
 }
@@ -722,6 +759,7 @@ function startOver(moving = false) {
   $('#pendingSearch').hidden = true;
   state.applied = readFilters();
   state.cursors = [null]; state.page = 0; state.toTop = true;
+  state.numberAnchor = null; state.numbered = false;
   loadPage(); loadTimeline(moving); if (!moving) loadCounts(); loadMatches();
 }
 
@@ -790,8 +828,8 @@ const pageKey = () => `${safeStorage((s) => s.getItem('eventPaging'))}&${pagePar
 function keepPage() {
   const scroll = scrollMode() ? Scroller.keep() : null;
   if (!scroll && (scrollMode() || state.searching || !state.events.length)) { sessionStorage.removeItem('keptPage'); return; }
-  const { page, cursors, offsets, events, nextCursor, more, capped, scanned } = state;
-  try { sessionStorage.setItem('keptPage', JSON.stringify(scroll ? { key: pageKey(), scroll } : { key: pageKey(), top: $('#tableWrap').scrollTop, page, cursors, offsets, events, nextCursor, more, capped, scanned })); } catch (error) { /* too large: searched again next time */ }
+  const { page, cursors, offsets, events, nextCursor, more, capped, scanned, numbered, numberAnchor, numberTotal } = state;
+  try { sessionStorage.setItem('keptPage', JSON.stringify(scroll ? { key: pageKey(), scroll, numbered, numberAnchor, numberTotal } : { key: pageKey(), top: $('#tableWrap').scrollTop, page, cursors, offsets, events, nextCursor, more, capped, scanned })); } catch (error) { /* too large: searched again next time */ }
 }
 function restorePage(link) {
   if (link.has('alert') || link.has('record') || performance.getEntriesByType('navigation')[0]?.type === 'reload') return false;
@@ -800,6 +838,7 @@ function restorePage(link) {
     if (key !== pageKey() || Boolean(scroll) !== scrollMode()) return false;
     if (scroll) {
       state.applied = scroll.filters;
+      Object.assign(state, kept);
       renderColorKey(); applyTint($('.event-table'), $('#filterForm').dataset.colorStrength);
       Scroller.restore(scroll);
       return true;

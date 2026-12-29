@@ -141,7 +141,7 @@ def count_matches(sources, text=None, since=None, until=None, cursor=None, types
             "problems": problems}
 
 
-def positions(sources, text=None, since=None, until=None, cursor=None, types=None, step=100, want=1, budget=None):
+def positions(sources, text=None, since=None, until=None, cursor=None, types=None, step=100, want=1, budget=None, reached=None):
     """Walk ``want`` matches onward and note the place after every ``step`` of them (to jump to a row).
 
     One call stops after a short time budget; pass ``next_cursor`` back until ``done``. It only stops
@@ -150,7 +150,7 @@ def positions(sources, text=None, since=None, until=None, cursor=None, types=Non
     matcher, _ = field_filter.build(text)
     deadline = time.monotonic() + (COUNT_BUDGET if budget is None else budget)
     position, heads = dict(cursor or {}), {}
-    noted, matched, done, problems = [], 0, True, []
+    noted, matched, done, problems, stopped = [], 0, True, [], False
     for event, source in _merged(sources, position, events.PAGE_BATCH, since, until, problems, types, heads):
         position[source] = int(event["record_id"])
         if matcher and not matcher(event):
@@ -165,7 +165,10 @@ def positions(sources, text=None, since=None, until=None, cursor=None, types=Non
                 break
         if matched >= want:
             break
-    return {"cursors": noted, "matched": matched, "done": done, "next_cursor": None if done else noted[-1],
+        if reached and reached(source, int(event["record_id"])):
+            stopped = True
+            break
+    return {"reached": stopped, "cursors": noted, "matched": matched, "done": done, "next_cursor": None if done else noted[-1],
             "problems": problems}
 
 

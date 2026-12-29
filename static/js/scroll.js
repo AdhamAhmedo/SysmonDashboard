@@ -57,8 +57,9 @@ const Scroller = (() => {
   async function read(cursor, mine, size = CHUNK) {
     let found = [], position = cursor, data;
     do {
-      data = await api(`/api/events?${pageParams(filters, size - found.length, position)}`);
+      data = await api(eventsUrl(filters, size - found.length, position));
       if (mine !== generation) return null;
+      noteNumbers(data);
       found = found.concat(data.events);
       position = data.next_cursor;
       state.highlight = data.highlight;
@@ -217,6 +218,7 @@ const Scroller = (() => {
         : noteRow(event === false ? '' : 'Loading…', columns.length);
       node.dataset.row = row;
       if (event) { made.set(row, { event, node }); if (row === target) node.classList.add('is-target'); else if (old?.node === node && old.target) node.classList.remove('is-target'); made.get(row).target = row === target; }
+      node.classList.toggle('is-near', target >= 0 && row !== target && Math.abs(row - target) <= 2);
       if (!event) node.style.height = `${rowHeight}px`;
       nodes.push(node);
     });
@@ -224,6 +226,7 @@ const Scroller = (() => {
     if (waiting) nodes.push(noteRow(paused ? 'Stopped. Select to continue.' : 'Loading…', columns.length, paused ? () => resume() : null));
     else if (!more && to === rows && loaded[loaded.length - 1]) nodes.push(noteRow('End', columns.length));
     body.replaceChildren(...nodes);
+    revealNumbers(target >= 0);
     made.forEach((_, row) => { if (row < from || row >= to) made.delete(row); });
     if (focused !== undefined) body.querySelector(`tr[data-row="${focused}"]`)?.focus({ preventScroll: true });
   }
@@ -248,7 +251,7 @@ const Scroller = (() => {
     if (table.classList.contains('is-fixed')) return;
     const widths = $$('#eventHead th').map((th) => th.getBoundingClientRect().width);
     // The number column is as wide as the last number of the whole list (or just the "#" when hidden).
-    const numbers = numbersShown() ? Math.max(widths[0], formatNumber(total()).length * 7 + 10) : HIDDEN_NUMBER_WIDTH;
+    const numbers = numbersShown() ? Math.max(widths[0], formatNumber(Math.max(total(), state.numbered ? state.numberTotal : 0)).length * 7 + 10) : HIDDEN_NUMBER_WIDTH;
     widths[widths.length - 1] += widths[0] - numbers;
     widths[0] = numbers;
     $$('#eventHead th').forEach((th, i) => { th.style.width = `${widths[i]}px`; });

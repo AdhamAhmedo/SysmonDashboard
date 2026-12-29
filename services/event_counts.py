@@ -6,6 +6,7 @@ overwritten. A call stops after a short time budget, so a large log is counted o
 import heapq
 import threading
 import time
+from bisect import bisect_left, bisect_right
 from collections import Counter, deque
 from datetime import datetime, timezone
 from operator import itemgetter
@@ -17,7 +18,7 @@ from utils.timeparse import parse_time
 BATCH = 1000
 BUDGET = 1.5       # seconds of reading per call
 
-_lock = threading.Lock()
+_lock = threading.RLock()      # place() asks for row numbers while it holds the lock
 _logs = {}         # source -> {"rows": deque of (record number, event number, time), "last_time", "names"}
 
 
@@ -101,7 +102,7 @@ def counts(sources, budget=None):
 _ordered = (None, [])      # the last list put in order, for the next look-up in it
 
 
-def place(sources, row, types=None, start=None, end=None, anchor=None, budget=None):
+def place(sources, row, types=None, start=None, end=None, anchor=None, budget=None, at=None):
     """Where row ``row`` (0 = newest) of the event list is, without reading the events before it.
 
     The index already holds every record number and time, so it is put in the same order as the list
@@ -142,6 +143,17 @@ def place(sources, row, types=None, start=None, end=None, anchor=None, budget=No
             position = {items[0][2]: items[0][1] + 1 for items in lists if items}
             _ordered = (key, merged, position)
         _, merged, heads = _ordered
+        found_at = None
+        numbers = numbering(sources, anchor) if at else None
+        if numbers and merged:       # the first row of this list at or after row ``at`` of the whole log
+            first, last = 0, len(merged) - 1
+            while first < last:
+                middle = (first + last) // 2
+                if (numbers[0](merged[middle][2], merged[middle][1]) or 0) < at:
+                    first = middle + 1
+                else:
+                    last = middle
+            found_at, row = first, first
         row = max(0, min(row, len(merged)))
         position = dict(heads)
         missing = set(position)
@@ -152,8 +164,50 @@ def place(sources, row, types=None, start=None, end=None, anchor=None, budget=No
                 missing.discard(source)
                 if not missing:
                     break
-    return {"done": done, "total": len(merged), "row": row, "position": position,
+    return {"done": done, "total": len(merged), "row": row, "found": found_at, "position": position,
             "anchor": {source: top for source, top, _ in found}, "problems": problems}
+
+
+def numbering(sources, anchor=None, budget=None):
+    """The row number (1 = newest) an event has in the list without filters and search.
+
+    Returns (number(source, record_id), anchor, total), or None while a large log is still counted.
+    ``anchor`` ({source: newest record}) keeps the numbers of a list that is already on screen.
+    """
+    deadline = time.monotonic() + (BUDGET if budget is None else budget)
+    logs, tops = [], {}
+    with _lock:
+        for source in sources:
+            try:
+                entry, finished = _update(source, deadline)
+            except event_service.EventLogError:
+                continue
+            if not finished:
+                return None
+            if not entry["rows"]:
+                continue
+            records = [row[0] for row in entry["rows"]]
+            tops[source] = (anchor or {}).get(source) or records[-1]
+            count = bisect_right(records, tops[source])
+            logs.append((source, records[:count], [row[2] or 0.0 for row in list(entry["rows"])[:count]]))
+    order = [source for source, _, _ in logs]
+
+    def number(source, record):
+        if source not in order:
+            return None
+        own = order.index(source)
+        _, records, moments = logs[own]
+        at = bisect_left(records, record)
+        if at >= len(records) or records[at] != record:
+            return None
+        newer = len(records) - at - 1
+        for index, (_, _, others) in enumerate(logs):
+            if index != own:     # at the same moment, the log listed first comes first
+                cut = bisect_left if index < own else bisect_right
+                newer += len(others) - cut(others, moments[at])
+        return newer + 1
+
+    return number, tops, sum(len(records) for _, records, _ in logs)
 
 
 # Bar widths people read easily: seconds, minutes, hours, days.

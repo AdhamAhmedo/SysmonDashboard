@@ -888,8 +888,10 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 
 /* Events: hidden row numbers, a one-line details title and a tidier column list. */
 .event-table.numbers-hidden td.row-number { font-size: 0; }
-.event-table.numbers-hidden .row-number { width: 18px; padding-left: 0; padding-right: 0; }
+.event-table.numbers-hidden:not(.has-target) .row-number { width: 18px; padding-left: 0; padding-right: 0; }
 .event-table.numbers-hidden .number-toggle { padding: 0; }
+.event-table.numbers-hidden tr.is-target td.row-number, .event-table.numbers-hidden tr.is-near td.row-number { font-size: 11px; }
+.event-table.numbers-hidden tr.is-near td.row-number { opacity: .6; }
 /* The widths set on the titles count; with the cells' max-width of 0, every column came out equal. */
 .event-table.is-fixed thead th { max-width: none; }
 .drawer-header h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

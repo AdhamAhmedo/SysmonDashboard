@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.22.1 - 2026-12-29
+
+Row numbers in filtered lists and with hidden numbers.
+
+### Changed
+- **Row Numbers:** Filtered and searched events keep their number from the whole list.
+- **Go to Row (#):** In a filtered list, goes to that number, or the next match after it.
+
+### Fixed
+- **Hidden Row Numbers:** Going to a row shows its number, with faded numbers around it.
+- **Settings Storage:** No more error when files move while their size is counted.
+
 ## 2.22.0 - 2026-12-29
 
 A third loading style and event list improvements.

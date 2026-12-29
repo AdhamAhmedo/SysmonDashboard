@@ -51,6 +51,13 @@ def list_events():
     else:
         result = combined_events.search(sources, text=text or None, since=since, until=until,
                                         limit=limit, cursor=_cursor(), types=ids, fields=fields)
+    # A filtered or searched list keeps the row numbers of the whole list.
+    if request.args.get("number") == "1" and (ids or text or since or until):
+        numbers = event_counts.numbering(sources, _cursor("anchor") or None)
+        if numbers:
+            number, result["anchor"], result["log_total"] = numbers
+            for item in result["events"]:
+                item["number"] = number(item.get("source") or combined_events.SYSMON, int(item["record_id"]))
     return jsonify({"success": True, **result})
 
 
@@ -62,7 +69,8 @@ def events_place():
     row = parse_int(request.args.get("row"), "row", 0, 0, 100_000_000)
     sources = _sources()
     anchor = _cursor("anchor")
-    result = event_counts.place(sources, row, types=ids, start=since, end=until, anchor=anchor or None)
+    at = parse_int(request.args.get("at"), "at", None, 1, 100_000_000)
+    result = event_counts.place(sources, row, types=ids, start=since, end=until, anchor=anchor or None, at=at)
     position = result.pop("position")
     if sources == [combined_events.SYSMON]:
         result["cursor"] = position.get(combined_events.SYSMON)
@@ -85,8 +93,14 @@ def events_positions():
     alone = sources == [combined_events.SYSMON]
     before = parse_int(request.args.get("before"), "before", None, 1) if alone else None
     cursor = ({combined_events.SYSMON: before} if before else {}) if alone else _cursor()
+    at = parse_int(request.args.get("at"), "at", None, 1, 100_000_000)
+    reached = None
+    if at:
+        numbers = event_counts.numbering(sources, _cursor("anchor") or None)
+        if numbers:
+            reached = lambda source, record: (numbers[0](source, record) or 0) >= at  # noqa: E731
     result = combined_events.positions(sources, text=text or None, since=since, until=until, cursor=cursor,
-                                       types=ids, step=step, want=want)
+                                       types=ids, step=step, want=want, reached=reached)
     if alone:
         result["cursors"] = [c[combined_events.SYSMON] for c in result["cursors"]]
         result["next_cursor"] = result["next_cursor"] and result["next_cursor"][combined_events.SYSMON]

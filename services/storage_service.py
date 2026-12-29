@@ -119,12 +119,20 @@ def _copies(remove=False):
     return total
 
 
+def _size(path):
+    """A file's size; 0 when it went away while being counted (an update moves its files)."""
+    try:
+        return path.stat().st_size
+    except FileNotFoundError:
+        return 0
+
+
 def usage():
     with A._lock:
         copies = _copies()
         items = []
         for key, name, effect in ITEMS:
-            size = sum(f.stat().st_size for p in _paths(key) for f in _files(p))
+            size = sum(_size(f) for p in _paths(key) for f in _files(p))
             if key == "copies":
                 size = sum(copies.values())
             elif key in copies:

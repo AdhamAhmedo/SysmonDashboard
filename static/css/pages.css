@@ -783,7 +783,7 @@ button.source-key[aria-pressed="false"] .key-square { background: transparent; b
 /* v2.13: Events chart. Equal slots, so the day lines and labels line up with the bars. */
 .tl-body { display: flex; gap: 6px; }
 .tl-body .day-scale { padding: 0; }
-.tl-plot { position: relative; flex: 1; min-width: 0; }
+.tl-plot { position: relative; flex: 1; min-width: 0; overflow-x: clip; }
 .event-timeline { position: relative; display: flex; height: 52px; border-bottom: 1px solid var(--border); touch-action: pan-y; user-select: none; background: linear-gradient(var(--border-soft) 1px, transparent 1px) 0 0 / 100% 50%; }
 .timeline-bar { display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; height: 100%; padding: 0 1px; border: 0; background: none; }
 button.timeline-bar { cursor: pointer; }
@@ -797,7 +797,7 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 .tl-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .tl-line { position: absolute; top: 0; bottom: 0; width: 1px; background: #3d5479; }
 .tl-selection { position: absolute; z-index: 1; top: 0; bottom: 0; min-width: 3px; border-radius: 4px; background: rgba(75,145,255,.17); }
-.tl-side { position: absolute; z-index: 2; top: 2px; padding: 0 6px; border-radius: 4px; color: #c7d4e6; background: var(--panel); font-size: 11px; white-space: nowrap; }
+.tl-side { position: absolute; z-index: 2; top: 2px; padding: 0 6px; border-radius: 4px; color: #fff; background: rgba(38,103,212,.82); font-size: 11px; white-space: nowrap; }
 .tl-side.is-after { right: 0; }
 .tl-ticks { position: relative; height: 17px; margin-left: 36px; overflow: hidden; }
 .tl-tick { position: absolute; top: 2px; transform: translateX(-50%); color: #a9b8cc; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -861,7 +861,11 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 
 /* the Total box: a tidy box on the right */
 .events-footer .count-panel:not([hidden]) { left: auto; right: 10px; width: min(340px, calc(100% - 20px)); grid-template-columns: minmax(0, 1fr); max-height: min(60vh, 460px); }
-.drag-range { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 20; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: #0f1b2d; color: #e6eefa; font-size: 14px; white-space: nowrap; pointer-events: none; }
+.drag-range { position: absolute; left: 50%; top: 0; transform: translateX(-50%); z-index: 20; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: rgba(15,27,45,.66); color: #e6eefa; font-size: 14px; white-space: nowrap; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .drag-none { animation: drift-away 1s ease-out forwards; }
+  @keyframes drift-away { from { opacity: 1; translate: 0 8px; } to { opacity: 0; translate: 0 -18px; } }
+}
 .drag-range[hidden] { display: none; }
 *:has(> .drag-range) { position: relative; }
 /* event details: position controls beside the title */

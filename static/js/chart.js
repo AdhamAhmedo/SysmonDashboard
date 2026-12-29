@@ -249,8 +249,8 @@ async function loadTimeline(moving = false) {
       const changed = now !== drawnBars || !chart.querySelector('.timeline-bar');
       drawnBars = now;
       if (changed) chart.replaceChildren(...nodes); else $('.chart-mark', chart)?.remove();
-      if (changed && moving === true && moves()) chart.animate([{ transform: 'scaleY(.3)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'ease-out' });
       const origin = Date.parse(data.bars[0].start);
+      if (changed && moving === true && moves()) animateMove(chart, chart.domain, { from: origin, to: origin + data.bars.length * data.bucket_seconds * 1000 });
       chart.bars = data.bars; chart.width = data.bucket_seconds;
       chart.domain = { from: origin, to: origin + data.bars.length * data.bucket_seconds * 1000 };
       // the moment of the alert that was opened here
@@ -271,6 +271,33 @@ async function loadTimeline(moving = false) {
     if (!data.done) drawnBars = '';        // still counting: the next selection reads the chart again
     if (!data.done) setTimeout(() => { if (mine === timelineRequest) loadTimeline(); }, 700);
   } catch (error) { if (mine === timelineRequest) { chartBusy = false; chart.replaceChildren(); drawnBars = ''; chartMessage('The chart is unavailable right now.'); } }
+}
+
+/* Zoom in spreads out from the centre, zoom out draws in from the sides; the bars grow from the bottom. */
+function animateMove(chart, before, after) {
+  const ratio = before ? (after.to - after.from) / (before.to - before.from) : 1;
+  const way = ratio < 0.9 ? 'in' : ratio > 1.1 ? 'out' : 'pan';
+  chart.dataset.moved = way;
+  const start = { in: 'scale(.35, 0)', out: 'scale(1.6, 0)', pan: 'scale(1, 0)' }[way];
+  chart.animate([{ transform: start, opacity: .3, transformOrigin: '50% 100%' }, { transform: 'none', opacity: 1, transformOrigin: '50% 100%' }], { duration: 300, easing: 'ease-out' });
+}
+
+/* The chart cannot zoom further: the selection (or the chart) says so by moving, without words. */
+function cannotZoom() {
+  const chart = $('#eventTimeline');
+  chart.dataset.limit = String(Number(chart.dataset.limit || 0) + 1);
+  const target = $('.tl-selection') || chart;
+  const shake = moves() ? [0, -6, 6, -4, 4, 0] : [0, 0, 0, 0, 0, 0];
+  target.animate(shake.map((x, i) => ({ transform: `translateX(${x}px)`, boxShadow: `inset 0 0 0 ${i && i < 5 ? 2 : 0}px #8cc2ff` })), { duration: 380 });
+}
+
+/* A drag over columns without events: the words drift up from the label's place and fade. */
+function nothingHere(parent, left) {
+  $('.drag-none', parent)?.remove();
+  const note = h('div', { class: 'drag-range drag-none', role: 'status' }, 'Nothing to select here');
+  note.style.left = left;
+  parent.append(note);
+  setTimeout(() => note.remove(), 1000);
 }
 
 /* ---------- the controls under the chart ---------- */
@@ -314,7 +341,7 @@ function zoomChart(factor, at = null) {
   let end;
   if (at !== null) {       // the double-clicked column: stay inside what is shown
     span = Math.max((to - from) * factor, MINUTE);
-    if (to - from <= MINUTE) return;
+    if (to - from <= MINUTE) { cannotZoom(); return; }
     moveChart(Math.max(from, Math.min(at - span / 2, to - span)), Math.max(from, Math.min(at - span / 2, to - span)) + span);
     return;
   }
@@ -324,6 +351,7 @@ function zoomChart(factor, at = null) {
   const whole = chartData.last - chartData.first;
   if (factor > 1 && span >= whole && whole >= to - from) { moveChart(chartData.first, chartData.last); return; }
   end = Math.min(end, Math.max(limitOf(chartData), to));
+  if (factor < 1 && Math.abs(end - to) < 1000 && Math.abs(end - span - from) < 1000) { cannotZoom(); return; }
   moveChart(end - span, end);
 }
 function panChart(way) {
@@ -400,11 +428,14 @@ function setupChartDrag() {
   addEventListener('pointerup', (e) => {
     if (!dragged) return;
     const bar = barAt(e);
-    const range = bar && moved(e) && bar.start !== dragged.start ? span(bar) : null;
+    const range = bar && moved(e) ? span(bar) : null;
+    const oneColumn = bar && bar.start === dragged.start;
+    const left = tip.style.left;
     dragged = null; clear_();
     if (!range) return;        // a plain click: the bar handles it
     const picked = $$('.timeline-bar', chart).filter((_, i) => { const t = Date.parse(chart.bars[i].start); return t >= range.from && t < range.to; });
-    if (picked.every((node) => node.classList.contains('is-empty'))) return;
+    if (picked.every((node) => node.classList.contains('is-empty'))) { nothingHere(tip.parentNode, left); return; }
+    if (oneColumn) return;     // released on the column it began on: a click
     keepView = true;
     zoomTo(new Date(range.from), new Date(range.to));
   });

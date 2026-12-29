@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.23.0 - 2026-12-29
+
+Chart feedback and animation.
+
+### Added
+- **Zoom Limit:** The selection shakes when the chart cannot zoom further.
+- **Empty Drag:** Dragging over empty columns shows **Nothing to select here**.
+
+### Changed
+- **Zoom Animation:** Zooming in spreads from the centre, zooming out draws in from the sides, and bars grow from the bottom.
+- **Chart Labels:** The drag label sits higher and is see-through; the **before** and **after** labels are blue.
+
 ## 2.22.1 - 2026-12-29
 
 Row numbers in filtered lists and with hidden numbers.

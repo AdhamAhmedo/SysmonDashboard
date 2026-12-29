@@ -32,6 +32,7 @@ function store(key, value) { safeStorage((s) => s.setItem(key, JSON.stringify(va
 /* ---------- added columns and widths ---------- */
 const MAX_FIELDS = 10;
 const ROW_NUMBER_WIDTH = 36;
+const HIDDEN_NUMBER_WIDTH = 18;   // room for the "#" that shows them again
 const WEIGHTS = { time: 19, log: 8, type: 14, process: 10, user: 10, src: 12, dst: 12, proto: 7, details: 22 };
 
 function addFieldColumn(name) {
@@ -83,9 +84,10 @@ function applyWidths() {
   });
   // expanded: as wide as the largest number in view needs
   const largest = Math.max(1, ...$$('#eventRows td.row-number').map((td) => td.textContent.length));
-  const first = h('col'); first.style.width = `${numbersShown() ? Math.max(ROW_NUMBER_WIDTH, largest * 8 + 12) : ROW_NUMBER_WIDTH}px`;
+  const numberWidth = numbersShown() ? Math.max(ROW_NUMBER_WIDTH, largest * 8 + 12) : HIDDEN_NUMBER_WIDTH;
+  const first = h('col'); first.style.width = `${numberWidth}px`;
   table.prepend(h('colgroup', null, first, cols));
-  if (mode === 'custom') table.style.width = `${columns.reduce((total, c) => total + (widths[c.key] || 160), ROW_NUMBER_WIDTH)}px`;
+  if (mode === 'custom') table.style.width = `${columns.reduce((total, c) => total + (widths[c.key] || 160), numberWidth)}px`;
 }
 /* Put one column where another is now. */
 function moveColumn(key, target) {
@@ -689,7 +691,7 @@ function startOver(moving = false) {
   $('#pendingSearch').hidden = true;
   state.applied = readFilters();
   state.cursors = [null]; state.page = 0; state.toTop = true;
-  loadPage(); loadTimeline(moving === true); if (moving !== true) loadCounts(); loadMatches();
+  loadPage(); loadTimeline(moving); if (!moving) loadCounts(); loadMatches();
 }
 
 /* ---------- the chart can be hidden; the choice is remembered ---------- */
@@ -811,7 +813,7 @@ document.addEventListener('DOMContentLoaded', () => {
   renderTable();
   (logPicker ? [$('#logFilter')] : []).forEach((input) => input.addEventListener('change', () => { showSourceInputs(); startOver(); }));
   $('#filterForm').addEventListener('submit', (e) => { e.preventDefault(); startOver(); });
-  ['typeFilter', 'pageSize', 'atTime', 'atTol', 'fromTime', 'toTime'].forEach((id) => $(`#${id}`).addEventListener('change', startOver));
+  ['typeFilter', 'pageSize', 'atTime', 'atTol', 'fromTime', 'toTime'].forEach((id) => $(`#${id}`).addEventListener('change', () => startOver()));
   $('#timeMode').addEventListener('change', () => {
     chartRange = null;
     showTimeInputs();
@@ -831,7 +833,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let width = innerWidth;       // a new width needs a different number of bars
   addEventListener('resize', debounce(() => { if (innerWidth !== width) { width = innerWidth; loadTimeline(); } }, 300));
   $('#resetFilters').addEventListener('click', () => { state.marked = null; chartRange = null; $('#filterForm').reset(); writeFilters({}); startOver(); });
-  $('#refreshEvents').addEventListener('click', startOver);
+  $('#refreshEvents').addEventListener('click', () => startOver());
   $('#olderPage').addEventListener('click', goOlder);
   $('#newerPage').addEventListener('click', goNewer);
   $('#searchInput').addEventListener('input', () => { $('#pendingSearch').hidden = true; markFields(); });

@@ -9,6 +9,8 @@ let dragged = null;           // the bar where a drag across the chart began
 let chartRange = null;        // null = last 24 hours, {preset: '7d' | '30d' | 'all'}, or {from, to} in ms
 let chartData = null;         // what is shown: {from, to, first, last} in ms
 let selectionKey = '';
+let drawnBars = '';           // what the bars on screen were built from
+let chartBusy = false;        // an answer is still on its way
 const MINUTE = 60000;
 const moves = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DAY = 86400000;
@@ -35,7 +37,6 @@ function selection(f = readFilters()) {
 
 const currentPreset = () => (chartRange?.from !== undefined ? chartRange.label || 'chosen' : chartRange?.preset || '24h');
 
-let clicked = null;      // the bar of the last single click
 let keepView = false;    // a selection made on the chart itself never moves it
 
 function zoomTo(start, endExclusive) {
@@ -45,7 +46,7 @@ function zoomTo(start, endExclusive) {
   $('#fromTime').value = toLocalInput(start);
   $('#toTime').value = toLocalInput(new Date(endExclusive.getTime() - 1));
   showTimeInputs();
-  startOver(true);
+  startOver('select');
 }
 
 function chartMessage(text) {
@@ -137,6 +138,21 @@ function drawMarks(domain, sel) {
   }));
 }
 
+/* Is the bar at ``start`` outside the selection, so that it is dimmed? */
+function isOutside(sel, start, width, domain) {
+  return Boolean(sel && inView(sel, domain) && ((sel.from !== null && start + width <= sel.from) || (sel.to !== null && start > sel.to)));
+}
+
+/* A new selection: the same bars stay on screen, only what is dimmed and marked changes. */
+function paintSelection(sel) {
+  const chart = $('#eventTimeline');
+  $$('.timeline-bar', chart).forEach((node, i) => {
+    node.classList.toggle('is-outside', node.tagName === 'BUTTON' && isOutside(sel, Date.parse(chart.bars[i].start), chart.width * 1000, chart.domain));
+  });
+  showControls(sel);
+  drawMarks(chart.domain, sel);
+}
+
 function timelineBars(data, sel) {
   const colors = rowColors();
   const width = data.bucket_seconds * 1000;
@@ -145,7 +161,8 @@ function timelineBars(data, sel) {
   const nodes = data.bars.map((bucket, index) => {
     const start = Date.parse(bucket.start);
     const count = totals[index];
-    const outside = sel && inView(sel, { from: Date.parse(data.bars[0].start), to: Date.parse(data.bars[0].start) + data.bars.length * width }) && ((sel.from !== null && start + width <= sel.from) || (sel.to !== null && start > sel.to));
+    const first = Date.parse(data.bars[0].start);
+    const outside = isOutside(sel, start, width, { from: first, to: first + data.bars.length * width });
     if (!count) return h('span', { class: 'timeline-bar is-empty', 'data-index': index });     // nothing to open
     const sysmon = bucket.counts.sysmon || 0;
     const detail = windowsOn() ? ` (Sysmon ${formatNumber(sysmon)}, Windows ${formatNumber(count - sysmon)})` : '';
@@ -159,8 +176,8 @@ function timelineBars(data, sel) {
     stack.style.height = `${(count / max) * 100}%`;
     stack.style.minHeight = `${parts.length * 5}px`;       // a few events beside many must still be seen
     return h('button', { class: `timeline-bar${outside ? ' is-outside' : ''}`, type: 'button', title: label, 'aria-label': label, 'data-index': index,
-      // one click selects the period; a double click also zooms the chart into it
-      onClick: (e) => { if (e.detail < 2) { clicked = { start, width }; keepView = true; zoomTo(new Date(start), new Date(start + width)); } } }, stack);
+      // one click selects the period (a double click also zooms: see setupChartDrag)
+      onClick: (e) => { if (e.detail < 2) { keepView = true; zoomTo(new Date(start), new Date(start + width)); } } }, stack);
   });
   return { nodes, max };
 }
@@ -194,13 +211,16 @@ async function loadTimeline(moving = false) {
   const sel = selection(f);
   followSelection(f, sel);
   const chart = $('#eventTimeline');
+  // Selecting on the chart changes the list, not the chart: nothing is counted or built again.
+  if (moving === 'select' && chartData && drawnBars && !chartBusy) { paintSelection(sel); return; }
+  chartBusy = true;
   const ask = (view) => {
     const params = sourceParams(typeParams(new URLSearchParams(), f), f);      // no time: the whole view is counted
     if (view) { params.set('from', new Date(view.from).toISOString()); params.set('to', new Date(view.to).toISOString()); }
     params.set('buckets', String(Math.max(12, Math.min(120, Math.round((chart.clientWidth || 720) / 18)))));
     params.set('offset', String(-new Date().getTimezoneOffset() * 60));
     if (sel) params.set('align', [sel.from, sel.to].filter((t) => t !== null).map((t) => Math.round(t / 1000)).join(','));
-    if (moving === true) params.set('counted', '1');       // only the view moved: no need to read the logs again
+    if (moving) params.set('counted', '1');       // only the view moved: no need to read the logs again
     return api(`/api/events/timeline?${params}`);
   };
   try {
@@ -213,18 +233,23 @@ async function loadTimeline(moving = false) {
       data = await ask(view);
     }
     if (mine !== timelineRequest) return;
+    chartBusy = false;
     const known = Boolean(data.first);
     // +1: browsers drop the server's microseconds.
     chartData = known ? { first: Date.parse(data.first), last: Date.parse(data.last) + 1,
       from: view ? view.from : Date.parse(data.first), to: view ? view.to : Date.parse(data.last) + 1 } : null;
     showControls(sel);
     if (!data.bars.length || (!data.total && !known)) {
-      chart.replaceChildren();
+      chart.replaceChildren(); drawnBars = '';
       chartMessage(data.done ? 'No events in this period.' : 'Counting events…');
     } else {
       const { nodes, max } = timelineBars(data, sel);
-      chart.replaceChildren(...nodes);
-      if (moving === true && moves()) chart.animate([{ transform: 'scaleY(.3)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'ease-out' });
+      // The same counts again (a refresh, a new search): the bars stay as they are.
+      const now = JSON.stringify([data.bars, data.bucket_seconds, windowsOn() && rowColors()]);
+      const changed = now !== drawnBars || !chart.querySelector('.timeline-bar');
+      drawnBars = now;
+      if (changed) chart.replaceChildren(...nodes); else $('.chart-mark', chart)?.remove();
+      if (changed && moving === true && moves()) chart.animate([{ transform: 'scaleY(.3)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'ease-out' });
       const origin = Date.parse(data.bars[0].start);
       chart.bars = data.bars; chart.width = data.bucket_seconds;
       chart.domain = { from: origin, to: origin + data.bars.length * data.bucket_seconds * 1000 };
@@ -241,10 +266,11 @@ async function loadTimeline(moving = false) {
         : 'No events in this period.';
       $('#timelineMax').textContent = data.total ? formatNumber(max) : '';
       $('#timelineHalf').textContent = data.total && max > 1 ? formatNumber(Math.round(max / 2)) : '';
-      drawMarks(chart.domain, sel);
+      paintSelection(sel);
     }
+    if (!data.done) drawnBars = '';        // still counting: the next selection reads the chart again
     if (!data.done) setTimeout(() => { if (mine === timelineRequest) loadTimeline(); }, 700);
-  } catch (error) { if (mine === timelineRequest) { chart.replaceChildren(); chartMessage('The chart is unavailable right now.'); } }
+  } catch (error) { if (mine === timelineRequest) { chartBusy = false; chart.replaceChildren(); drawnBars = ''; chartMessage('The chart is unavailable right now.'); } }
 }
 
 /* ---------- the controls under the chart ---------- */
@@ -278,14 +304,20 @@ function moveChart(from, to) {
   }
   loadTimeline(true);
 }
-/* factor 0.5 zooms in, 2 zooms out: around the selection, else keeping the latest end, else the middle. */
-function zoomChart(factor) {
+/* factor 0.5 zooms in, 2 zooms out: around ``at`` (a double click) or the selection, else keeping the latest end, else the middle. */
+function zoomChart(factor, at = null) {
   if (!chartData) return;
   const { from, to } = chartData;
   const sel = selection();
   const chosen = sel && sel.from !== null && inView(sel, chartData) ? { from: sel.from, to: sel.to ?? Date.now() } : null;
   let span = Math.max((to - from) * factor, MINUTE, chosen ? chosen.to - chosen.from : 0);
   let end;
+  if (at !== null) {       // the double-clicked column: stay inside what is shown
+    span = Math.max((to - from) * factor, MINUTE);
+    if (to - from <= MINUTE) return;
+    moveChart(Math.max(from, Math.min(at - span / 2, to - span)), Math.max(from, Math.min(at - span / 2, to - span)) + span);
+    return;
+  }
   if (chosen) end = (chosen.from + chosen.to) / 2 + span / 2;
   else if (to >= chartData.last - 1000) end = to;
   else end = (from + to) / 2 + span / 2;
@@ -321,7 +353,7 @@ function setupChartControls() {
   $('#deselect').addEventListener('click', () => {
     $('#timeMode').value = ''; $('#rangeDay').value = '';
     showTimeInputs();
-    startOver(true);
+    startOver('select');
   });
 }
 
@@ -357,11 +389,11 @@ function setupChartDrag() {
     const middle = (picked[0].getBoundingClientRect().left + picked[picked.length - 1].getBoundingClientRect().right) / 2 - box.left;
     tip.style.left = `${Math.max(tip.offsetWidth / 2, Math.min(box.width - tip.offsetWidth / 2, middle))}px`;
   };
-  // the second click of a double click zooms into the bar of the first, even if the chart was redrawn
+  // a double click is the zoom-in button, centred on the column under the pointer (also an empty one)
   chart.addEventListener('click', (e) => {
-    if (e.detail === 1) clicked = null;
-    else if (e.detail === 2 && clicked && chartData) moveChart(clicked.start, clicked.start + Math.max(clicked.width, MINUTE));
-  }, true);
+    const bar = e.detail === 2 && chartData && barAt(e);
+    if (bar) zoomChart(0.5, (bar.start + bar.end) / 2);
+  });
   chart.addEventListener('pointerdown', (e) => { const bar = e.button === 0 && barAt(e); dragged = bar ? { ...bar, x: e.clientX } : null; });
   addEventListener('pointermove', (e) => { if (dragged) { const bar = barAt(e); if (bar && moved(e)) show(bar); else clear_(); } });
   addEventListener('pointercancel', () => { dragged = null; clear_(); });

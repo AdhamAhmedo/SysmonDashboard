@@ -159,7 +159,12 @@ const Scroller = (() => {
     if (more && !paused && !reading && last + AHEAD >= rows) readOn();
     state.more = more;
     draw(force);
-    if (!sized && $('#eventRows tr.clickable-row')) { fixWidths(); draw(true); }
+    if (!sized && $('#eventRows tr.clickable-row')) {
+      const before = rowHeight;
+      fixWidths(); draw(true);
+      // Real rows have another height than assumed: other rows are in view now, so read those.
+      if (rowHeight !== before) { update(true); return; }
+    }
     const now = `${drawn}:${held()}:${reading}:${paused}:${more}`;
     if (!force && now === told) return;       // nothing changed: the list and the counts stay
     told = now;
@@ -236,6 +241,10 @@ const Scroller = (() => {
     sized = true;
     if (table.classList.contains('is-fixed')) return;
     const widths = $$('#eventHead th').map((th) => th.getBoundingClientRect().width);
+    // The number column is as wide as the last number of the whole list (or just the "#" when hidden).
+    const numbers = numbersShown() ? Math.max(widths[0], formatNumber(total()).length * 7 + 10) : HIDDEN_NUMBER_WIDTH;
+    widths[widths.length - 1] += widths[0] - numbers;
+    widths[0] = numbers;
     $$('#eventHead th').forEach((th, i) => { th.style.width = `${widths[i]}px`; });
     table.style.width = `${widths.reduce((a, b) => a + b, 0)}px`;
     table.classList.add('is-fixed');
@@ -260,10 +269,11 @@ const Scroller = (() => {
   }
 
   /* The list as it is now, to show it again after visiting another page. */
-  const keep = () => (filters && total() ? { filters, chunks: chunks.map((c) => ({ ...c, loading: false, failed: false })), next, more, anchor, top: wrap().scrollTop, scanned: state.scanned, highlight: state.highlight } : null);
+  const keep = () => (filters && total() ? { filters, chunks: chunks.map((c) => ({ ...c, loading: false, failed: false })), next, more, anchor, rowHeight, top: wrap().scrollTop, scanned: state.scanned, highlight: state.highlight } : null);
   function restore(kept) {
     generation += 1;
     ({ filters, chunks, next, more, anchor } = kept);
+    rowHeight = kept.rowHeight || rowHeight;
     paused = false; reading = false; active = 0; drawn = ''; told = ''; target = -1; heading = 1;
     Object.assign(state, { scanned: kept.scanned, highlight: kept.highlight, capped: false, failed: false, stopped: false, stop: false, more, searching: false });
     redraw();
@@ -352,7 +362,8 @@ const Scroller = (() => {
         update();
       });
     }, { passive: true });
-    addEventListener('resize', debounce(() => update(true), 200));
+    // the window, or the chart above the list, can change how many rows are in view
+    new ResizeObserver(debounce(() => update(true), 100)).observe(wrap());
   }
 
   return { setup, keep, restore, start, jump, show, indexed, stop, redraw, resume, CHUNK, total, held, filters: () => filters };

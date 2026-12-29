@@ -237,6 +237,9 @@ function initTooltips() {
   document.body.append(bubble);
   const hide = () => { bubble.hidden = true; };
   const show = (target) => {
+    // Inside an open dialog, or the dialog covers the text.
+    const home = target.closest('dialog') || document.body;
+    if (bubble.parentElement !== home) home.append(bubble);
     bubble.textContent = target.dataset.tip || '';
     bubble.style.left = '0px';
     bubble.style.top = '0px';

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.21.1 - 2026-12-29
+
+Fixes for the chart, the event list, help and the archive.
+
+### Fixed
+- **Chart Double Click:** Works like **Zoom in**, centred on the clicked column, also an empty one.
+- **Chart:** Selecting or clearing a selection no longer redraws it.
+- **Continuous Scrolling:** Coming back to the list shows the same rows at once.
+- **Columns in Continuous Scrolling:** Keep their own widths instead of all becoming equal.
+- **Hidden Row Numbers:** No longer take the width of the numbers.
+- **Help (?):** Shows above an open window, not behind it.
+- **Long Archive Names:** The path keeps the beginning of the name.
+
 ## 2.21.0 - 2026-12-28
 
 Events view settings and layout.

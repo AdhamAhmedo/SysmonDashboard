@@ -888,6 +888,10 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 
 /* Events: hidden row numbers, a one-line details title and a tidier column list. */
 .event-table.numbers-hidden td.row-number { font-size: 0; }
+.event-table.numbers-hidden .row-number { width: 18px; padding-left: 0; padding-right: 0; }
+.event-table.numbers-hidden .number-toggle { padding: 0; }
+/* The widths set on the titles count; with the cells' max-width of 0, every column came out equal. */
+.event-table.is-fixed thead th { max-width: none; }
 .drawer-header h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #columnsMenu { font-size: 11px; }
 #columnsMenu .menu-check { padding-top: 3px; padding-bottom: 3px; font-size: 11px; }
@@ -899,7 +903,7 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 
 /* Archive: where you are, folder tiles with a menu, three views, long names. */
 .archive-path { align-items: center; }
-.archive-path .button { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archive-path .button { display: block; line-height: 26px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .archive-path .is-here { background: #f2cc4d; border-color: #f2cc4d; color: #1c1600; font-weight: 700; }
 .archive-view { margin-left: auto; }
 .archive-path > .archive-view::before { content: none; }

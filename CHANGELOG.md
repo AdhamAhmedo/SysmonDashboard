@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.28.0 - 2026-12-30
+
+Rule exceptions.
+
+### Added
+- **Except When:** A rule can list up to 10 exceptions; an event that matches any one of them raises no alert.
+
 ## 2.27.0 - 2026-12-30
 
 Simpler settings and a clearer empty archive.

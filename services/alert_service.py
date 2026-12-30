@@ -94,6 +94,28 @@ def update_state(**changes):
 
 # --------------------------------------------------------------------- rules
 
+def _clean_conditions(conditions):
+    """The conditions (or exceptions) of a rule, checked."""
+    clean = []
+    for item in conditions:
+        if not isinstance(item, dict):
+            raise AlertRuleError("Invalid condition.")
+        field, operator, value = item.get("field"), item.get("operator"), item.get("value")
+        if not isinstance(field, str) or not (FIELD_RE.match(field)):
+            raise AlertRuleError("Condition field names may contain letters, digits and underscores only.")
+        if operator not in OPERATORS:
+            raise AlertRuleError(f"'{operator}' is not a valid operator.")
+        if not isinstance(value, str) or not value.strip() or len(value) > 500:
+            raise AlertRuleError(f"Enter a value (up to 500 characters) for {field}.")
+        if operator in ("greater_than", "less_than"):
+            try:
+                float(value)
+            except ValueError:
+                raise AlertRuleError(f"'{field}' {OPERATORS[operator]}: the value must be a number.") from None
+        clean.append({"field": field, "operator": operator, "value": value.strip()})
+    return clean
+
+
 def normalize_rule(rule):
     if not isinstance(rule, dict):
         raise AlertRuleError("Invalid rule.")
@@ -149,28 +171,15 @@ def normalize_rule(rule):
     conditions = rule.get("conditions") or []
     if not isinstance(conditions, list) or len(conditions) > 10 or not (conditions or event_ids):
         raise AlertRuleError(f"'{name}' needs a condition or an event type, and at most 10 conditions.")
-    clean = []
-    for item in conditions:
-        if not isinstance(item, dict):
-            raise AlertRuleError("Invalid condition.")
-        field, operator, value = item.get("field"), item.get("operator"), item.get("value")
-        if not isinstance(field, str) or not (FIELD_RE.match(field)):
-            raise AlertRuleError("Condition field names may contain letters, digits and underscores only.")
-        if operator not in OPERATORS:
-            raise AlertRuleError(f"'{operator}' is not a valid operator.")
-        if not isinstance(value, str) or not value.strip() or len(value) > 500:
-            raise AlertRuleError(f"Enter a value (up to 500 characters) for {field}.")
-        if operator in ("greater_than", "less_than"):
-            try:
-                float(value)
-            except ValueError:
-                raise AlertRuleError(f"'{field}' {OPERATORS[operator]}: the value must be a number.") from None
-        clean.append({"field": field, "operator": operator, "value": value.strip()})
+    clean = _clean_conditions(conditions)
+    exceptions = rule.get("exceptions") or []
+    if not isinstance(exceptions, list) or len(exceptions) > 10:
+        raise AlertRuleError("A rule can have at most 10 exceptions.")
 
     return {
         "id": rule_id, "name": name, "description": str(rule.get("description", ""))[:300],
         "severity": severity, "enabled": bool(rule.get("enabled", True)),
-        "match": match, "event_ids": event_ids, "conditions": clean,
+        "match": match, "event_ids": event_ids, "conditions": clean, "exceptions": _clean_conditions(exceptions),
         "source": source, "logs": logs, "threshold": threshold, "repeat_minutes": repeat or None,
     }
 
@@ -195,6 +204,8 @@ def rule_signature(rule):
         parts.append([rule.get("source"), sorted(rule.get("logs") or []), rule.get("threshold")])
     if rule.get("repeat_minutes"):
         parts.append(rule["repeat_minutes"])
+    if rule.get("exceptions"):
+        parts.append(["except"] + sorted([c["field"].casefold(), c["operator"], c["value"].casefold()] for c in rule["exceptions"]))
     return json.dumps(parts)
 
 
@@ -405,6 +416,9 @@ def rule_matches(event, rule):
         if scope and int(event.get("id")) not in scope:
             return False
     except (TypeError, ValueError):
+        return False
+    # "Except when": any one line that matches stops the alert.
+    if any(condition_matches(event, c) for c in rule.get("exceptions") or []):
         return False
     if not rule["conditions"]:
         return True

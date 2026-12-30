@@ -65,7 +65,8 @@ function renderRules() {
         h('div', { class: 'rule-title' }, h('strong', null, rule.name), severityBadge(rule.severity)),
         rule.description ? h('small', null, rule.description) : null,
         h('small', null, scope),
-        h('small', { class: 'rule-conditions' }, rule.conditions.map(describeCondition).join(joiner) || 'No conditions')),
+        h('small', { class: 'rule-conditions' }, (rule.conditions.map(describeCondition).join(joiner) || 'No conditions')
+          + ((rule.exceptions || []).length ? ` · except when ${rule.exceptions.map(describeCondition).join(' OR ')}` : ''))),
       h('div', { class: 'rule-item-actions' },
         h('label', { class: 'switch', htmlFor: toggleId },
           h('input', { type: 'checkbox', id: toggleId, checked: rule.enabled, 'aria-label': `Rule “${rule.name}” is ${rule.enabled ? 'on' : 'off'}`, onChange: (e) => toggleRule(index, e.target.checked) }),
@@ -141,10 +142,19 @@ function checkRule() {
     if (needed && !(field.value.trim() && value.value.trim())) complete = false;
     $('.remove-condition', row).style.visibility = index ? '' : 'hidden';     // the first one stays
   });
+  // an exception is optional, but not half of one
+  $$('.condition-row', $('#exceptionsList')).forEach((row) => {
+    const field = $('.cond-field', row), value = $('.cond-value', row);
+    const started = Boolean(field.value.trim() || value.value.trim());
+    fieldError(field, started && !field.value.trim() ? 'Type a field name.' : '');
+    fieldError(value, started && !value.value.trim() ? 'Type a value.' : '');
+    if (started && !(field.value.trim() && value.value.trim())) complete = false;
+  });
   $('#ruleForm button[type=submit]').disabled = !complete;
 }
 /* What was typed or chosen; an empty condition row is not a change. */
 const typedRule = () => { const rule = readEditor(); rule.conditions = rule.conditions.filter((c) => c.field || c.value); return JSON.stringify(rule); };
+const rowValues = (list) => $$('.condition-row', $(list)).map((row) => ({ field: $('.cond-field', row).value.trim(), operator: $('.cond-operator', row).value, value: $('.cond-value', row).value.trim() }));
 const ruleChanged = () => typedRule() !== S.opened;
 /* Closing with changes asks first. */
 async function leaveEditor() {
@@ -178,6 +188,7 @@ function openEditor(index, preset) {
   S.scopeIds = [...(S.editing.event_ids || [])];
   renderScope();
   $('#conditionsList').replaceChildren(...(S.editing.conditions.length ? S.editing.conditions : [{}]).map(conditionRow));
+  $('#exceptionsList').replaceChildren(...(S.editing.exceptions || []).map(conditionRow));
   $('#ruleError').hidden = true;
   $$('#ruleForm .field-error').forEach((note) => note.remove());
   delete $('#ruleName').dataset.left;
@@ -201,7 +212,8 @@ function readEditor() {
     threshold: $('#thresholdCount').value || $('#thresholdMinutes').value ? { count: $('#thresholdCount').value, minutes: $('#thresholdMinutes').value } : null,
     repeat_minutes: $('#repeatMinutes').value || null,
     event_ids: S.scopeIds, enabled: S.editing ? S.editing.enabled !== false : true,
-    conditions: $$('.condition-row', $('#conditionsList')).map((row) => ({ field: $('.cond-field', row).value.trim(), operator: $('.cond-operator', row).value, value: $('.cond-value', row).value.trim() })).filter((c) => c.field || c.value || !S.scopeIds.length),
+    conditions: rowValues('#conditionsList').filter((c) => c.field || c.value || !S.scopeIds.length),
+    exceptions: rowValues('#exceptionsList').filter((c) => c.field || c.value),
   };
 }
 
@@ -230,7 +242,7 @@ function openTemplates() {
     const rows = [];
     items.forEach((t) => {
       if (t.category !== lastCategory) { rows.push(h('h3', { class: 'template-category' }, t.category)); lastCategory = t.category; }
-      const preset = { source: t.source, logs: t.logs, threshold: t.threshold, repeat_minutes: t.repeat_minutes, name: t.name, severity: t.severity, match: t.match, description: t.description, event_ids: t.event_ids, conditions: t.conditions, enabled: true };
+      const preset = { source: t.source, logs: t.logs, threshold: t.threshold, repeat_minutes: t.repeat_minutes, exceptions: t.exceptions, name: t.name, severity: t.severity, match: t.match, description: t.description, event_ids: t.event_ids, conditions: t.conditions, enabled: true };
       rows.push(h('div', { class: 'template-item' },
         h('div', null, h('strong', null, t.name), ' ', severityBadge(t.severity), ' ', t.mitre.map((m) => h('span', { class: 'badge' }, m)),
           h('small', null, t.description), h('small', { class: 'requires' }, `Needs: ${t.requires}`)),
@@ -435,6 +447,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#editorPanel').addEventListener('cancel', (e) => { e.preventDefault(); leaveEditor(); });
   $('#fromLibrary').addEventListener('click', async () => { if (await leaveEditor()) openTemplates(); });
   $('#ruleForm').addEventListener('submit', submitRule);
+  $('#addException').addEventListener('click', () => { $('#exceptionsList').append(conditionRow({})); checkRule(); });
   $('#addCondition').addEventListener('click', () => { $('#conditionsList').append(conditionRow({})); checkRule(); });
   window.addEventListener('scroll', moreRows, { passive: true });
   $('#severityFilter').addEventListener('change', loadHistory);
@@ -459,6 +472,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#matchHelp').append(helpTip('andOr'));
   $('#scopeHelp').append(helpTip('eventId'));
   $('#conditionHelp').append(helpTip('condition'));
+  $('#exceptHelp').append(helpTip('No alert when any one of these lines matches the event.'));
 
   try {
     const [rules, schema, templates, settings] = await Promise.all([api('/api/alerts/rules'), api('/api/settings/schema'), api('/api/alerts/templates'), api('/api/alerts/settings')]);

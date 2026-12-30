@@ -294,6 +294,26 @@ function renderAlerts() {
   applyBulkBar();
 }
 
+/* The alert's rule, opened with an exception for the program already filled in. Nothing is saved yet. */
+function addException(alert, event) {
+  const index = S.rules.findIndex((rule) => rule.id === alert.rule_id);
+  if (index < 0) { toast('The rule of this alert no longer exists.', 'info'); return; }
+  openEditor(index);
+  if ($$('.condition-row', $('#exceptionsList')).length >= 10) { toast('This rule already has 10 exceptions.', 'info'); return; }
+  // the program that acted: its full path, so that a copy of the name elsewhere still alerts
+  const fields = event?.fields || {};
+  const field = ['SourceImage', 'Image', 'NewProcessName', 'ProcessName'].find((name) => fields[name] && fields[name] !== '-');
+  if (field && (S.rules[index].exceptions || []).some((c) => c.field === field && c.value.toLowerCase() === fields[field].toLowerCase())) {
+    toast('This rule already has that exception.', 'info');
+    return;
+  }
+  const row = conditionRow(field ? { field, operator: 'equals', value: fields[field] } : {});
+  $('#exceptionsList').append(row);
+  checkRule();
+  if (!field) toast('This event names no program. Fill in the exception yourself.', 'info');
+  $('.cond-value', row).focus();
+}
+
 function openAlert(index) {
   const archived = false;
   EventDetail.open({
@@ -491,6 +511,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadMonitor();
   const hash = location.hash.slice(1);
   if (['rules', 'library'].includes(hash)) showTab(hash);
+  if (hash.startsWith('except=')) {          // "Add exception" chosen on another page
+    const id = encodeURIComponent(hash.slice(7));
+    history.replaceState(null, '', '#rules');
+    try { const data = await api(`/api/alert/${id}/event`); addException(data.alert, data.event); } catch (error) { toast(friendly(error), 'error'); }
+  }
   window.addEventListener('hashchange', () => { const to = location.hash.slice(1); showTab(['rules', 'library'].includes(to) ? to : 'alerts'); });
   // refresh quietly: never while something is open, selected or being typed
   setInterval(() => {

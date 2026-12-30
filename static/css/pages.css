@@ -1009,3 +1009,5 @@ html[data-borders="on"] .event-table:not(#viewPreview) :is(th, td), #viewPreview
 #eventView { min-width: 0; }
 #viewPreview { min-width: 0; table-layout: fixed; }
 #viewPreview :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
+/* in a narrow window the alert's buttons move to a second line */
+.alert-bar .alert-bar-title { flex-wrap: wrap; }

@@ -258,6 +258,13 @@ const EventDetail = (() => {
     host.append(h('div', { class: 'alert-bar' }, h('div', { class: 'alert-bar-title' }, severityBadge(alert.severity), h('strong', null, alert.rule_name),
         location.pathname === '/events' ? null : h('a', { class: 'text-link', href: `/events?alert=${alert.id}` }, 'Open in Events →'),
         h('span', { class: 'toolbar-spacer' }),
+        // on the Alerts page the rule opens at once; elsewhere that page is opened first
+        h('button', { class: 'button button-secondary button-small', type: 'button', onClick: () => {
+          const event = state.current.event;
+          if (typeof addException !== 'function') { location.assign(`/alerts#except=${alert.id}`); return; }
+          close();
+          addException(alert, event);
+        } }, 'Add exception…'),
         h('button', { class: 'button button-ghost button-small danger-text', type: 'button', onClick: async () => {
           if (!(await confirmAction({ title: 'Delete this alert?', message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
           try { await api('/api/alerts/delete', { method: 'POST', body: { ids: [alert.id] } }); toast('Alert deleted.', 'success'); close(); if (state.onAlertChanged) state.onAlertChanged(alert); }

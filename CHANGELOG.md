@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.29.0 - 2026-12-30
+
+Add an exception straight from an alert.
+
+### Added
+- **Add Exception:** On an open alert, opens its rule with the program's full path filled in; nothing changes until you save.
+
 ## 2.28.0 - 2026-12-30
 
 Rule exceptions.

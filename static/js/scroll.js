@@ -224,7 +224,7 @@ const Scroller = (() => {
     });
     nodes.push(spacer((rows - to) * rowHeight, columns.length));
     if (waiting) nodes.push(noteRow(paused ? 'Stopped. Select to continue.' : 'Loading…', columns.length, paused ? () => resume() : null));
-    else if (!more && to === rows && loaded[loaded.length - 1]) nodes.push(noteRow('End', columns.length));
+    else if (!more) nodes.push(noteRow('End', columns.length));
     body.replaceChildren(...nodes);
     revealNumbers(target >= 0);
     made.forEach((_, row) => { if (row < from || row >= to) made.delete(row); });
@@ -238,7 +238,7 @@ const Scroller = (() => {
     while (a > 0 && chunks[a - 1].events) a -= 1;
     while (b < chunks.length - 1 && chunks[b + 1].events) b += 1;
     const items = chunks.slice(a, b + 1).flatMap((chunk) => chunk.events);
-    showDetail(items, row - offsetOf(a));
+    showDetail(items, row - offsetOf(a), offsetOf(a), more ? null : total());
   }
 
   /* Column widths must not change while rows come and go. */
@@ -246,7 +246,11 @@ const Scroller = (() => {
     const table = $('.event-table');
     const sample = $('#eventRows tr.clickable-row');
     if (!sample) return;
-    rowHeight = sample.getBoundingClientRect().height || rowHeight;
+    // every row gets the height of the tallest: the space kept for rows not drawn then fits exactly
+    const heights = $$('#eventRows tr.clickable-row').map((row) => row.getBoundingClientRect().height);
+    rowHeight = Math.ceil(Math.max(...heights)) || rowHeight;
+    table.style.setProperty('--row-height', `${rowHeight}px`);
+    table.classList.add('even-rows');
     sized = true;
     if (table.classList.contains('is-fixed')) return;
     const widths = $$('#eventHead th').map((th) => th.getBoundingClientRect().width);
@@ -262,7 +266,7 @@ const Scroller = (() => {
   function freshTable() {
     made.clear();
     const table = $('.event-table');
-    table.classList.remove('is-fixed');
+    table.classList.remove('is-fixed', 'even-rows');
     table.style.width = '';
     sized = false;
     drawHead();

@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.26.0 - 2026-12-30
+
+A faster Load more, chart movement, quieter default alert rules and fixes.
+
+### Changed
+- **Load More:** Loads only when pressed, adds rows without rebuilding the list, reads the next part ahead and keeps the last three parts; **Load previous** brings earlier ones back.
+- **Chart:** The arrows slide it; zooming no longer grows the bars from the bottom; **selection is earlier / later** goes to the selection.
+- **Double Click on Empty Space:** Zooms only when several columns are selected, and then to them.
+- **Default Alert Rules:** Normal Windows programs are left out of the noisiest rules. Rules added earlier do not change; remove and add them again.
+
+### Added
+- **Once per Program:** A rule can alert once per program every chosen number of minutes.
+- **Operators:** **is none of** and **ends with none of**.
+
+### Fixed
+- **Go to Row (#):** Lands on the right row in a filtered list while new events arrive, and says when the list ends earlier.
+- **Event Details:** Shows the row number in the whole list.
+- **End of List:** Stays in view in wide tables; the height no longer changes at the bottom.
+- **Columns in Infinite Scrolling:** Rows are all one height.
+- **Chart:** A selection out of view still dims the bars; **No events in this period** no longer moves the chart.
+- **Archive:** **No archives** is centred.
+
 ## 2.25.0 - 2026-12-29
 
 Event colors are simpler to read and change.

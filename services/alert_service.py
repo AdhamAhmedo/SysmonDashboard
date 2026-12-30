@@ -43,6 +43,8 @@ OPERATORS = {
     "starts_with": "starts with",
     "ends_with": "ends with",
     "one_of": "is one of (separate values with ;)",
+    "not_one_of": "is none of (separate values with ;)",
+    "not_ends_with": "ends with none of (separate values with ;)",
     "contains_any": "contains any of (separate values with ;)",
     "greater_than": "is greater than (numbers)",
     "less_than": "is less than (numbers)",
@@ -126,6 +128,13 @@ def normalize_rule(rule):
         if not (2 <= threshold["count"] <= 1000 and 1 <= threshold["minutes"] <= 1440):
             raise AlertRuleError("Use 2 to 1000 events within 1 to 1440 minutes.")
 
+    try:
+        repeat = int(rule.get("repeat_minutes") or 0)
+    except (TypeError, ValueError):
+        raise AlertRuleError("Enter the minutes as a number.") from None
+    if not 0 <= repeat <= 1440:
+        raise AlertRuleError("Use 1 to 1440 minutes, or leave the field empty.")
+
     event_ids = []
     for value in rule.get("event_ids") or []:
         try:
@@ -162,7 +171,7 @@ def normalize_rule(rule):
         "id": rule_id, "name": name, "description": str(rule.get("description", ""))[:300],
         "severity": severity, "enabled": bool(rule.get("enabled", True)),
         "match": match, "event_ids": event_ids, "conditions": clean,
-        "source": source, "logs": logs, "threshold": threshold,
+        "source": source, "logs": logs, "threshold": threshold, "repeat_minutes": repeat or None,
     }
 
 
@@ -184,6 +193,8 @@ def rule_signature(rule):
              [[c["field"].casefold(), c["operator"], c["value"].casefold()] for c in rule["conditions"]]]
     if rule.get("source", "sysmon") != "sysmon" or rule.get("threshold"):   # older signatures stay the same
         parts.append([rule.get("source"), sorted(rule.get("logs") or []), rule.get("threshold")])
+    if rule.get("repeat_minutes"):
+        parts.append(rule["repeat_minutes"])
     return json.dumps(parts)
 
 
@@ -361,6 +372,10 @@ def condition_matches(event, condition):
         return a.endswith(e)
     if operator == "one_of":
         return a in set(split_values(e))
+    if operator == "not_one_of":
+        return a not in set(split_values(e))
+    if operator == "not_ends_with":
+        return not any(a.endswith(part) for part in split_values(e))
     if operator == "contains_any":
         return any(part in a for part in split_values(e))
     if operator in ("greater_than", "less_than"):
@@ -484,6 +499,19 @@ def _threshold_events(rule, matches, hits, history):
     return result, [list(item) for item in ordered]
 
 
+def _alerted_lately(alerts, rule, program, event):
+    """True when this rule already raised an alert for this program within its "once per" time."""
+    moment = parse_time(event.get("time", ""))
+    if not moment:
+        return False
+    for alert in alerts:
+        if alert.get("rule_id") == rule["id"] and alert.get("program") == program:
+            other = parse_time(alert.get("event_time", ""))
+            if other and abs((moment - other).total_seconds()) < rule["repeat_minutes"] * 60:
+                return True
+    return False
+
+
 def evaluate_events(events, rules=None):
     """Check events against enabled rules, store new alerts, return them."""
     with _lock:
@@ -514,6 +542,9 @@ def evaluate_events(events, rules=None):
                 key = f"{rule['id']}:{_event_key(event)}"
                 if key in known:
                     continue
+                program = (_event_value(event, "Image") or event.get("process") or "").casefold()
+                if rule.get("repeat_minutes") and _alerted_lately(created + history, rule, program, event):
+                    continue
                 known.add(key)
                 alert = {
                     "id": uuid.uuid4().hex[:12], "key": key, "rule_id": rule["id"],
@@ -522,6 +553,8 @@ def evaluate_events(events, rules=None):
                     "record_id": event.get("record_id", ""), "process": event.get("process", ""),
                     "summary": event.get("details", ""), "created_at": now, "status": "new", "note": "",
                 }
+                if rule.get("repeat_minutes"):
+                    alert["program"] = program
                 if channel_of(event):
                     alert["channel"], alert["log"] = channel_of(event), event.get("log", "")
                 if rule.get("threshold"):

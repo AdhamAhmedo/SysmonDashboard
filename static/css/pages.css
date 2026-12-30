@@ -506,6 +506,8 @@ button.count-row:hover { background: rgba(75,145,255,.12); }
 .fit-page .timeline-panel { padding: 6px 10px; margin-bottom: 6px; }
 .fit-page .timeline-panel .zoom-info { margin: 0 0 4px; }
 .chart-message { margin: 0; color: var(--muted); font-size: 12px; }
+/* over the middle of the chart, so that nothing moves when it appears */
+.tl-plot > #timelineNote.chart-message { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .bar-end svg, .time-pick svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .chart-toggle { display: inline-flex; align-items: center; gap: 6px; }
 .chart-toggle[aria-pressed="true"] { border-color: var(--blue); color: #cfe2ff; }
@@ -550,6 +552,11 @@ button.count-row:hover { background: rgba(75,145,255,.12); }
 .col-grip:hover::after, .col-grip:focus-visible::after { background: var(--blue); }
 .field-cell { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .event-table.is-fixed { table-layout: fixed; }
+.event-table.even-rows tbody tr.clickable-row { height: var(--row-height); }
+#tableWrap { overflow-anchor: none; }
+/* messages inside the list stay in the middle of the view when a wide table is scrolled sideways */
+.event-table tbody tr.note-row td { overflow: visible; max-width: none; }
+.event-table .note-view { position: sticky; left: 0; width: calc(var(--view-width, 100%) - 36px); text-align: center; }
 .event-table.is-fit { width: 100%; }
 .event-table.is-fixed td, .event-table.is-fixed th { min-width: 0; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .event-table.is-fit td, .event-table.is-fit th { padding-left: 6px; padding-right: 6px; }
@@ -802,6 +809,7 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 .tl-selection { position: absolute; z-index: 1; top: 0; bottom: 0; min-width: 3px; border-radius: 4px; background: rgba(75,145,255,.17); }
 .tl-side { position: absolute; z-index: 2; top: 2px; padding: 0 6px; border-radius: 4px; color: #fff; background: rgba(38,103,212,.82); font-size: 11px; white-space: nowrap; }
 .tl-side.is-after { right: 0; }
+.tl-side.is-jump { border: 0; font-family: inherit; pointer-events: auto; cursor: pointer; }
 .tl-ticks { position: relative; height: 17px; margin-left: 36px; overflow: hidden; }
 .tl-tick { position: absolute; top: 2px; transform: translateX(-50%); color: #a9b8cc; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tl-tick.is-major { color: #fff; font-weight: 600; }
@@ -832,6 +840,7 @@ button.timeline-bar.is-picked { background: rgba(120,165,220,.22); }
 /* archive page */
 .archive-path { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
 .archive-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.archive-tiles > .empty-state { grid-column: 1 / -1; }
 .archive-tile { border: 1px solid rgba(128, 150, 190, .28); border-radius: 10px; padding: 8px; }
 .archive-open { display: grid; gap: 2px; width: 100%; text-align: left; background: none; border: 0; color: inherit; cursor: pointer; font: inherit; overflow-wrap: anywhere; }
 .archive-actions { display: flex; gap: 4px; margin-top: 4px; }

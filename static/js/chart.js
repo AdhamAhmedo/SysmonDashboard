@@ -119,10 +119,10 @@ function drawMarks(domain, sel) {
   const marks = lines.map((time) => place(h('i', { class: 'tl-line' }), at(time.getTime())));
   if (sel && !inView(sel, domain)) {
     const earlier = (sel.to ?? Infinity) < domain.from;
-    marks.push(h('span', { class: earlier ? 'tl-side' : 'tl-side is-after' }, earlier ? '‹ selection is earlier' : 'selection is later ›'));
+    marks.push(h('button', { type: 'button', class: earlier ? 'tl-side is-jump' : 'tl-side is-jump is-after', onClick: showSelection }, earlier ? '‹ selection is earlier' : 'selection is later ›'));
   } else if (sel) {
     const from = at(sel.from ?? domain.from), to = at(sel.to ?? domain.to);
-    const box = place(h('span', { class: 'tl-selection' }), from);
+    const box = place(h('span', { class: 'tl-selection', 'aria-hidden': 'true' }), from);
     box.style.width = `${to - from}%`;
     marks.push(box);
     // How much is left out on each side, where there is room to say it.
@@ -139,8 +139,8 @@ function drawMarks(domain, sel) {
 }
 
 /* Is the bar at ``start`` outside the selection, so that it is dimmed? */
-function isOutside(sel, start, width, domain) {
-  return Boolean(sel && inView(sel, domain) && ((sel.from !== null && start + width <= sel.from) || (sel.to !== null && start > sel.to)));
+function isOutside(sel, start, width) {
+  return Boolean(sel && ((sel.from !== null && start + width <= sel.from) || (sel.to !== null && start > sel.to)));
 }
 
 /* A new selection: the same bars stay on screen, only what is dimmed and marked changes. */
@@ -273,13 +273,15 @@ async function loadTimeline(moving = false) {
   } catch (error) { if (mine === timelineRequest) { chartBusy = false; chart.replaceChildren(); drawnBars = ''; chartMessage('The chart is unavailable right now.'); } }
 }
 
-/* Zoom in spreads out from the centre, zoom out draws in from the sides; the bars grow from the bottom. */
+/* Zoom in spreads out from the centre, zoom out draws in from the sides, and moving along slides sideways. */
 function animateMove(chart, before, after) {
   const ratio = before ? (after.to - after.from) / (before.to - before.from) : 1;
   const way = ratio < 0.9 ? 'in' : ratio > 1.1 ? 'out' : 'pan';
   chart.dataset.moved = way;
-  const start = { in: 'scale(.35, 0)', out: 'scale(1.6, 0)', pan: 'scale(1, 0)' }[way];
-  chart.animate([{ transform: start, opacity: .3, transformOrigin: '50% 100%' }, { transform: 'none', opacity: 1, transformOrigin: '50% 100%' }], { duration: 300, easing: 'ease-out' });
+  // moving along: what was on screen stays where it was at first, and glides to its new place
+  const shift = before ? Math.max(-100, Math.min(100, ((after.from - before.from) / (after.to - after.from)) * 100)) : 0;
+  const start = { in: 'scaleX(.35)', out: 'scaleX(1.6)', pan: `translateX(${shift}%)` }[way];
+  chart.animate([{ transform: start, opacity: .35 }, { transform: 'none', opacity: 1 }], { duration: way === 'pan' ? 380 : 300, easing: 'cubic-bezier(.22, .8, .3, 1)' });
 }
 
 /* The chart cannot zoom further: the selection (or the chart) says so by moving, without words. */
@@ -321,6 +323,15 @@ function showControls(sel) {
   $('#selectionText').textContent = sel && sel.from !== null ? `${spanText((sel.to ?? Date.now()) - sel.from)} selected` : (sel ? 'Time selected' : '');
 }
 
+/* The chart goes to the selection, keeping its zoom (or wide enough to hold all of it). */
+function showSelection() {
+  const sel = selection();
+  if (!chartData || !sel) return;
+  const start = sel.from ?? chartData.first, end = sel.to ?? Date.now();
+  const span = Math.max(chartData.to - chartData.from, (end - start) * 1.2);
+  const to = Math.min((start + end) / 2 + span / 2, Math.max(limitOf(chartData), end));
+  moveChart(to - span, to);
+}
 function moveChart(from, to) {
   if (from <= chartData.first && to >= chartData.last && chartData.last - chartData.first >= (to - from) / 2) {
     chartRange = { preset: 'all' };
@@ -417,10 +428,17 @@ function setupChartDrag() {
     const middle = (picked[0].getBoundingClientRect().left + picked[picked.length - 1].getBoundingClientRect().right) / 2 - box.left;
     tip.style.left = `${Math.max(tip.offsetWidth / 2, Math.min(box.width - tip.offsetWidth / 2, middle))}px`;
   };
-  // a double click is the zoom-in button, centred on the column under the pointer (also an empty one)
+  // a double click on a column is the zoom-in button, centred on it. On empty space there is nothing to
+  // zoom into, unless several columns are selected: then it zooms to them.
   chart.addEventListener('click', (e) => {
     const bar = e.detail === 2 && chartData && barAt(e);
-    if (bar) zoomChart(0.5, (bar.start + bar.end) / 2);
+    if (!bar) return;
+    const column = chart.querySelectorAll('.timeline-bar')[chart.bars.findIndex((b) => Date.parse(b.start) === bar.start)];
+    if (!column?.classList.contains('is-empty')) { zoomChart(0.5, (bar.start + bar.end) / 2); return; }
+    const sel = selection();
+    if (!sel || sel.from === null || sel.to === null || sel.to - sel.from < (bar.end - bar.start) * 1.5) return;
+    const pad = Math.max((sel.to - sel.from) * 0.1, (MINUTE - (sel.to - sel.from)) / 2);
+    moveChart(sel.from - pad, sel.to + pad);
   });
   chart.addEventListener('pointerdown', (e) => { const bar = e.button === 0 && barAt(e); dragged = bar ? { ...bar, x: e.clientX } : null; });
   addEventListener('pointermove', (e) => { if (dragged) { const bar = barAt(e); if (bar && moved(e)) show(bar); else clear_(); } });

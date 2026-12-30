@@ -14,9 +14,10 @@ def _c(field, operator, value):
     return {"field": field, "operator": operator, "value": value}
 
 
-def _t(key, category, name, severity, description, event_ids, conditions, match="all", mitre=()):
+def _t(key, category, name, severity, description, event_ids, conditions, match="all", mitre=(), repeat_minutes=None):
     return {"key": key, "category": category, "name": name, "severity": severity, "description": description,
-            "match": match, "event_ids": list(event_ids), "conditions": conditions, "mitre": list(mitre)}
+            "match": match, "event_ids": list(event_ids), "conditions": conditions, "mitre": list(mitre),
+            "repeat_minutes": repeat_minutes}
 
 
 DEFENDER = "Microsoft-Windows-Windows Defender/Operational"
@@ -40,6 +41,20 @@ _WINDOWS = [
     _w("win-defender", "Defender detection", "critical", "Microsoft Defender found a threat.",
        [DEFENDER], [1006, 1015, 1116], "Defender log"),
 ]
+
+# Normal Windows programs left out of noisy rules. Full paths, not names alone: a program that only
+# calls itself msmpeng.exe or svchost.exe somewhere else still raises the alert.
+def _system(*names):
+    return ";".join(f"\\windows\\system32\\{name}.exe" for name in names)
+
+
+_DEFENDER_EXE = "\\program files\\windows defender\\msmpeng.exe"
+_DEFENDER_DIR = "\\programdata\\microsoft\\windows defender\\platform\\"     # only Windows can write here
+
+
+def _not_defender(field):
+    return [_c(field, "not_ends_with", _DEFENDER_EXE), _c(field, "not_contains", _DEFENDER_DIR)]
+
 
 _RAW = [
     # ---- Execution
@@ -65,10 +80,10 @@ _RAW = [
        "Word, Excel, PowerPoint or Outlook launching cmd or PowerShell is a classic malware sign.", [1],
        [_c("ParentImage", "contains_any", "winword.exe;excel.exe;powerpnt.exe;outlook.exe"),
         _c("Image", "contains_any", "cmd.exe;powershell.exe;wscript.exe;cscript.exe")], mitre=["T1204.002"]),
-    _t("program-from-temp", "Execution", "Program started from a Temp or Downloads folder", "medium",
+    _t("program-from-temp", "Execution", "Program started from a Temp or Downloads folder", "low",
        "Legitimate software rarely runs directly from a Temp or Downloads folder.", [1],
        [_c("Image", "contains", "\\AppData\\Local\\Temp\\"), _c("Image", "contains", "\\Windows\\Temp\\"),
-        _c("Image", "contains", "\\Downloads\\")], match="any", mitre=["T1204"]),
+        _c("Image", "contains", "\\Downloads\\")], match="any", mitre=["T1204"], repeat_minutes=60),
     _t("mshta-remote", "Execution", "mshta running a remote or script address", "high",
        "mshta.exe was given a web address or script, a known way to run code through a trusted Windows program.", [1],
        [_c("Image", "ends_with", "\\mshta.exe"), _c("CommandLine", "contains_any", "http://;https://;javascript:;vbscript:")],
@@ -100,17 +115,21 @@ _RAW = [
        [_c("TargetFilename", "contains", "\\Start Menu\\Programs\\Startup\\")], mitre=["T1547.001"]),
     _t("autorun-registry", "Persistence", "Autorun registry key changed", "medium",
        "A program registered itself to start automatically through the Run registry keys.", [12, 13, 14],
-       [_c("TargetObject", "contains", "\\CurrentVersion\\Run")], mitre=["T1547.001"]),
+       # the backslash after Run leaves out RunNotification; values under Run and RunOnce still match
+       [_c("TargetObject", "contains_any", "\\currentversion\\run\\;\\currentversion\\runonce\\"),
+        _c("Image", "not_ends_with", _system("sihost"))], mitre=["T1547.001"]),
     _t("schtasks-create", "Persistence", "Scheduled task created from the command line", "medium",
        "schtasks.exe /create makes a task that can run code later or at every sign-in.", [1],
-       [_c("Image", "ends_with", "\\schtasks.exe"), _c("CommandLine", "contains", "/create")], mitre=["T1053.005"]),
+       [_c("Image", "ends_with", "\\schtasks.exe"), _c("CommandLine", "contains", "/create"),
+        _c("ParentImage", "not_ends_with", "\\common files\\microsoft shared\\clicktorun\\officeclicktorun.exe")], mitre=["T1053.005"]),
     _t("service-created", "Persistence", "Windows service created from the command line", "medium",
        "sc.exe create / binPath adds a new service.", [1],
        [_c("Image", "ends_with", "\\sc.exe"), _c("CommandLine", "contains", "create"), _c("CommandLine", "contains", "binpath")],
        mitre=["T1543.003"]),
     _t("startup-hijack-registry", "Persistence", "Winlogon, AppInit or IFEO registry key changed", "high",
        "Registry places that Windows uses to start programs at sign-in or to redirect a program were changed.", [12, 13, 14],
-       [_c("TargetObject", "contains_any", "image file execution options;\\winlogon\\shell;\\winlogon\\userinit;appinit_dlls")],
+       [_c("TargetObject", "contains_any", "image file execution options;\\winlogon\\shell;\\winlogon\\userinit;appinit_dlls"),
+        *_not_defender("Image")],
        mitre=["T1546.012", "T1547.004"]),
     _t("wmi-subscription", "Persistence", "WMI event subscription created", "high",
        "A WMI filter, consumer or binding was created. This is a known hidden way to stay on a computer.", [19, 20, 21],
@@ -138,10 +157,12 @@ _RAW = [
        mitre=["T1490"]),
     _t("process-tampering", "Defense evasion", "Process tampering detected", "critical",
        "Sysmon detected a program whose memory was changed to hide malicious code.", [25],
-       [_c("id", "equals", "25")], mitre=["T1055.012"]),
+       [_c("id", "equals", "25"), _c("Image", "not_ends_with",
+        "\\program files\\git\\usr\\bin\\bash.exe;\\program files\\git\\bin\\bash.exe")], mitre=["T1055.012"]),
     _t("remote-thread", "Defense evasion", "Thread started inside another program", "medium",
        "One program started a thread in another. Used by injection; some security software does it legitimately.", [8],
-       [_c("id", "equals", "8")], mitre=["T1055"]),
+       [_c("id", "equals", "8"), _c("SourceImage", "not_ends_with", _system("csrss", "wininit", "winlogon", "services", "dwm")),
+        *_not_defender("SourceImage")], mitre=["T1055"]),
     _t("unsigned-driver", "Defense evasion", "Unsigned driver loaded", "high",
        "A kernel driver without a valid signature was loaded.", [6], [_c("Signed", "equals", "false")]),
     _t("masquerade-svchost", "Defense evasion", "svchost.exe started by something other than services.exe", "medium",
@@ -150,7 +171,11 @@ _RAW = [
     # ---- Credential access
     _t("lsass-access", "Credential access", "Program accessed lsass.exe", "critical",
        "lsass.exe holds password material. Access by unexpected programs can mean credential theft.", [10],
-       [_c("TargetImage", "ends_with", "\\lsass.exe")], mitre=["T1003.001"]),
+       [_c("TargetImage", "ends_with", "\\lsass.exe"),
+        _c("SourceImage", "not_ends_with", _system("svchost", "taskmgr", "csrss", "wininit", "services", "lsass")
+           + ";\\program files (x86)\\microsoft\\edgeupdate\\microsoftedgeupdate.exe"),
+        *_not_defender("SourceImage"),
+        _c("GrantedAccess", "not_one_of", "0x1000;0x1400")], mitre=["T1003.001"]),
     _t("lsass-dump-comsvcs", "Credential access", "lsass dumped with comsvcs.dll", "critical",
        "rundll32 with comsvcs.dll MiniDump is a well-known way to copy password material out of lsass.", [1],
        [_c("CommandLine", "contains", "comsvcs"), _c("CommandLine", "contains", "minidump")], mitre=["T1003.001"]),

@@ -164,7 +164,7 @@ def place(sources, row, types=None, start=None, end=None, anchor=None, budget=No
                 missing.discard(source)
                 if not missing:
                     break
-    return {"done": done, "total": len(merged), "row": row, "found": found_at, "position": position,
+    return {"done": done, "total": len(merged), "row": row, "found": found_at, "numbers": numbers[1] if numbers else None, "position": position,
             "anchor": {source: top for source, top, _ in found}, "problems": problems}
 
 

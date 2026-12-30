@@ -94,13 +94,15 @@ def events_positions():
     before = parse_int(request.args.get("before"), "before", None, 1) if alone else None
     cursor = ({combined_events.SYSMON: before} if before else {}) if alone else _cursor()
     at = parse_int(request.args.get("at"), "at", None, 1, 100_000_000)
-    reached = None
+    reached, numbers = None, None
     if at:
         numbers = event_counts.numbering(sources, _cursor("anchor") or None)
         if numbers:
             reached = lambda source, record: (numbers[0](source, record) or 0) >= at  # noqa: E731
     result = combined_events.positions(sources, text=text or None, since=since, until=until, cursor=cursor,
                                        types=ids, step=step, want=want, reached=reached)
+    if numbers:
+        result["numbers"] = numbers[1]      # the next call, and the page, count from the same events
     if alone:
         result["cursors"] = [c[combined_events.SYSMON] for c in result["cursors"]]
         result["next_cursor"] = result["next_cursor"] and result["next_cursor"][combined_events.SYSMON]

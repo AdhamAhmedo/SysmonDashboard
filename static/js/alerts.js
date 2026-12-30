@@ -48,7 +48,8 @@ function typeLabel(id, source) {
 function describeRule(rule) {
   return [SOURCE_LABELS[rule.source || 'sysmon'], (rule.logs || []).map(logLabel).join(', '),
     rule.event_ids.length ? rule.event_ids.map((i) => typeLabel(i, rule.source)).join(', ') : 'All event types',
-    rule.threshold ? `${rule.threshold.count} or more in ${rule.threshold.minutes} min` : ''].filter(Boolean).join(' · ');
+    rule.threshold ? `${rule.threshold.count} or more in ${rule.threshold.minutes} min` : '',
+    rule.repeat_minutes ? `once per program every ${rule.repeat_minutes} min` : ''].filter(Boolean).join(' · ');
 }
 
 function renderRules() {
@@ -167,6 +168,7 @@ function openEditor(index, preset) {
   S.logs = [...(S.editing.logs || [])];
   $('#thresholdCount').value = S.editing.threshold ? S.editing.threshold.count : '';
   $('#thresholdMinutes').value = S.editing.threshold ? S.editing.threshold.minutes : '';
+  $('#repeatMinutes').value = S.editing.repeat_minutes || '';
   renderTypeChoices();
   $('#editorTitle').textContent = index >= 0 ? 'Edit rule' : 'New rule';
   $('#ruleName').value = S.editing.name || '';
@@ -182,7 +184,7 @@ function openEditor(index, preset) {
   checkRule();
   S.opened = typedRule();
   const e = S.editing;
-  $('#moreOptions').open = Boolean(e.description || e.threshold || (e.event_ids || []).length || e.match === 'any');
+  $('#moreOptions').open = Boolean(e.description || e.threshold || e.repeat_minutes || (e.event_ids || []).length || e.match === 'any');
   $('#fromLibrary').hidden = index >= 0;
   if (!$('#editorPanel').open) $('#editorPanel').showModal();
   $('.rule-body').scrollTop = 0;
@@ -197,6 +199,7 @@ function readEditor() {
     name: $('#ruleName').value.trim(), severity: $('#ruleSeverity').value, match: $('#ruleMatch').value, description: $('#ruleDescription').value.trim(),
     source: $('#ruleSource').value, logs: $('#ruleSource').value === 'sysmon' ? [] : S.logs,
     threshold: $('#thresholdCount').value || $('#thresholdMinutes').value ? { count: $('#thresholdCount').value, minutes: $('#thresholdMinutes').value } : null,
+    repeat_minutes: $('#repeatMinutes').value || null,
     event_ids: S.scopeIds, enabled: S.editing ? S.editing.enabled !== false : true,
     conditions: $$('.condition-row', $('#conditionsList')).map((row) => ({ field: $('.cond-field', row).value.trim(), operator: $('.cond-operator', row).value, value: $('.cond-value', row).value.trim() })).filter((c) => c.field || c.value || !S.scopeIds.length),
   };
@@ -227,7 +230,7 @@ function openTemplates() {
     const rows = [];
     items.forEach((t) => {
       if (t.category !== lastCategory) { rows.push(h('h3', { class: 'template-category' }, t.category)); lastCategory = t.category; }
-      const preset = { source: t.source, logs: t.logs, threshold: t.threshold, name: t.name, severity: t.severity, match: t.match, description: t.description, event_ids: t.event_ids, conditions: t.conditions, enabled: true };
+      const preset = { source: t.source, logs: t.logs, threshold: t.threshold, repeat_minutes: t.repeat_minutes, name: t.name, severity: t.severity, match: t.match, description: t.description, event_ids: t.event_ids, conditions: t.conditions, enabled: true };
       rows.push(h('div', { class: 'template-item' },
         h('div', null, h('strong', null, t.name), ' ', severityBadge(t.severity), ' ', t.mitre.map((m) => h('span', { class: 'badge' }, m)),
           h('small', null, t.description), h('small', { class: 'requires' }, `Needs: ${t.requires}`)),

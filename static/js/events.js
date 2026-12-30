@@ -2,7 +2,7 @@
 
 const state = {
   events: [], cursors: [null], page: 0, nextCursor: null, more: false, capped: false, scanned: 0,
-  logRecords: null, requestId: 0, toTop: false, stop: false, offsets: [0], failed: false, stopped: false, applied: null,
+  logRecords: null, requestId: 0, parts: [], partFirst: 0, shown: 1, toTop: false, stop: false, offsets: [0], failed: false, stopped: false, applied: null,
 };
 
 const TYPE_OPTIONS = [
@@ -412,7 +412,7 @@ function drawHead(columns = visibleColumns()) {
 }
 function noteRow(text, columns, onClick = null) {
   return h('tr', { class: 'note-row' }, h('td', { colspan: columns + 1, class: 'empty-cell' },
-    onClick ? h('button', { type: 'button', class: 'text-link link-button', onClick }, text) : text));
+    h('div', { class: 'note-view' }, onClick ? h('button', { type: 'button', class: 'text-link link-button', onClick }, text) : text)));
 }
 function emptyText() {
   if ($('#searchInput').value || hasNarrowFilters()) return 'No events match these filters.';
@@ -436,28 +436,69 @@ function eventRow(event, number, columns, colors, open) {
   return row;
 }
 
+/* "Load more" keeps only the last parts on the page: earlier ones are removed and read again on demand. */
+const MORE_PARTS = 3;
+const rowsIn = (from, to) => state.parts.slice(from, to).reduce((sum, part) => sum + part.count, 0);
+/* Rows of the list before the first one on the page. */
+const baseRow = () => (state.offsets[state.page] || 0) + (loadMoreMode() ? rowsIn(0, state.partFirst) : 0);
+
+function listRow(event, number, columns, colors) {
+  return eventRow(event, number, columns, colors, () => showDetail(state.events, state.events.indexOf(event), baseRow()));
+}
+function moreHead(columns) {
+  let row = null;
+  if (state.partFirst) row = noteRow('Load previous', columns, loadPrevious);
+  else if (state.offsets[state.page]) row = noteRow('Back to the start of the list', columns, () => startOver());
+  row?.classList.add('more-head');
+  return row;
+}
+function moreFoot(columns) {
+  const row = state.more ? noteRow('Load more', columns, loadMore) : noteRow('End', columns);
+  row.classList.add('more-foot');
+  return row;
+}
+/* Columns keep their width while parts come and go, so nothing jumps and little is laid out again. */
+function freezeColumns() {
+  const table = $('.event-table');
+  if (table.classList.contains('is-fixed') || !state.events.length) return;
+  const heads = $$('#eventHead th');
+  const widths = heads.map((th) => th.getBoundingClientRect().width);
+  if (numbersShown()) widths[0] = Math.max(widths[0], formatNumber(Math.max(state.numberTotal || 0, 100000)).length * 7 + 10);
+  heads.forEach((th, i) => { th.style.width = `${widths[i]}px`; });
+  table.style.width = `${widths.reduce((a, b) => a + b, 0)}px`;
+  table.classList.add('is-fixed');
+  table.dataset.frozen = '1';
+}
+
 function renderTable() {
-  applyTint($('.event-table'), $('#filterForm').dataset.colorStrength);
+  const table = $('.event-table');
+  if (table.dataset.frozen) { table.classList.remove('is-fixed'); table.style.width = ''; delete table.dataset.frozen; }
+  applyTint(table, $('#filterForm').dataset.colorStrength);
   renderColorKey();
   if (scrollMode()) { if (Scroller.filters()) Scroller.redraw(); return; }
   const columns = visibleColumns();
   const colors = rowColors();
   drawHead(columns);
+  const base = baseRow();
   const rows = state.events.length
-    ? state.events.map((event, index) => eventRow(event, state.offsets[state.page] + index + 1, columns, colors, () => showDetail(state.events, index)))
+    ? state.events.map((event, index) => listRow(event, base + index + 1, columns, colors))
     : [noteRow(emptyText(), columns.length)];
   if (loadMoreMode() && state.events.length) {
-    if (state.offsets[state.page]) rows.unshift(noteRow('Back to the start of the list', columns.length, () => startOver()));
-    rows.push(state.more ? noteRow('Load more', columns.length, loadMore) : noteRow('End', columns.length));
+    const head = moreHead(columns.length);
+    if (head) rows.unshift(head);
+    rows.push(moreFoot(columns.length));
   }
-  $('.event-table').classList.remove('has-target');
+  table.classList.remove('has-target');
   applyWidths();
   $('#eventRows').replaceChildren(...rows);   // swapped in one step: the page never collapses, so it never jumps
+  if (loadMoreMode()) freezeColumns();
 }
 
-function showDetail(items, index) {
+/* The details, numbered by the row in the whole list. */
+function showDetail(items, index, base, listTotal = null) {
   const found = ($('#matchCount').hidden ? $('#resultCount') : $('#matchCount')).textContent.match(/(?:Matching|Total) ([\d,]+)/);
-  const whole = !scrollMode() && items === state.events && found ? { base: state.offsets[state.page], total: Number(found[1].replace(/,/g, '')) } : null;
+  const total = state.numbered ? state.numberTotal : listTotal ?? (found ? Number(found[1].replace(/,/g, '')) : 0);
+  const whole = total ? { numbers: items.map((item, i) => item.number || base + i + 1), total } : null;
   EventDetail.open({
     whole, items, index, terms: state.highlight || parseTerms($('#searchInput').value),
     load: async (item) => { const data = await api(recordUrl(item)); return { event: data.event, source: 'live', alert: null }; },
@@ -509,10 +550,9 @@ async function loadPage({ append = false } = {}) {
   renderStatus();     // the busy sign shows at once
   const mine = ++state.requestId;
   state.stop = false;
-  // "Load more" adds one more part to what is there; the other styles fill one page.
-  const size = Number(f.size);
-  const limit = append && loadMoreMode() ? state.events.length + size : size;
-  if (!append) state.ahead = null;
+  const limit = Number(f.size);
+  if (!append) { state.ahead = null; state.parts = []; state.partFirst = 0; state.shown = 1; }
+  state.loadingPart = false;
   let cursor = append ? state.nextCursor : state.cursors[state.page];
   let collected = append ? [...state.events] : [];
   state.scanned = append ? state.scanned : 0;
@@ -551,6 +591,7 @@ async function loadPage({ append = false } = {}) {
   if (mine !== state.requestId) return;
   renderTable();
   renderMeta(false);
+  if (loadMoreMode()) { state.parts = [{ cursor: state.cursors[state.page], count: state.events.length }]; state.partFirst = 0; state.shown = 1; }
   if (state.toTop) { state.toTop = false; showTop(); }
   readAhead(f);
 }
@@ -592,10 +633,113 @@ function readAhead(f) {
   const url = eventsUrl(f, Number(f.size), state.nextCursor);
   state.ahead = { url, answer: api(url).catch(() => null) };
 }
-function loadMore() {
-  if (!loadMoreMode() || state.searching || !state.more || $('#tableWrap').getAttribute('aria-busy') === 'true') return;
-  loadPage({ append: true });
+/* One part from ``cursor``; a search that pauses on a long log is continued until the part is there. */
+async function readPart(f, cursor, size) {
+  const mine = state.requestId;
+  let found = [], position = cursor, data;
+  $('#tableWrap').setAttribute('aria-busy', 'true');
+  state.loadingPart = true;
+  $$('.more-head button, .more-foot button').forEach((button) => { button.disabled = true; });
+  state.stop = false;
+  try {
+    do {
+      const url = eventsUrl(f, size - found.length, position);
+      const early = state.ahead?.url === url ? await state.ahead.answer : null;
+      state.ahead = null;
+      data = early || await api(url);
+      if (mine !== state.requestId) return null;
+      noteNumbers(data);
+      found = found.concat(data.events);
+      position = data.next_cursor;
+      state.scanned += data.scanned;
+      if (data.scan_capped) updateProgress(found.length);
+    } while (data.scan_capped && data.more && found.length < size && !state.stop);
+    showProblem(null);
+    return { events: found, next: data.next_cursor, more: data.more };
+  } catch (error) {
+    if (mine === state.requestId) showProblem(error);
+    return null;
+  } finally {
+    if (mine === state.requestId) {
+      state.loadingPart = false;
+      $('#tableWrap').setAttribute('aria-busy', 'false');
+      $('#searchProgress').hidden = true;
+      $$('.more-head button, .more-foot button').forEach((button) => { button.disabled = false; });
+    }
+  }
 }
+
+/* Rows are added and removed; the row the reader looks at stays where it is. */
+function changeRows(change) {
+  const box = $('#tableWrap');
+  const rows = $$('#eventRows tr.clickable-row');
+  const top = box.getBoundingClientRect().top;
+  const seen = rows.find((row) => row.getBoundingClientRect().bottom > top);
+  const before = seen?.getBoundingClientRect().top;
+  change(rows);
+  const columns = visibleColumns().length;
+  $('#eventRows .more-head')?.remove();
+  const head = moreHead(columns);
+  if (head) $('#eventRows').prepend(head);
+  $('#eventRows .more-foot').replaceWith(moreFoot(columns));
+  if (seen?.isConnected) box.scrollTop += seen.getBoundingClientRect().top - before;
+}
+
+async function loadMore() {
+  if (!loadMoreMode() || state.loadingPart || !state.more || !state.parts.length) return;
+  const f = state.applied || readFilters();
+  const cursor = state.nextCursor;
+  const got = await readPart(f, cursor, Number(f.size));
+  if (!got) return;
+  const columns = visibleColumns();
+  const colors = rowColors();
+  changeRows((rows) => {
+    const end = state.partFirst + state.shown;
+    state.parts.length = end;
+    if (got.events.length) {
+      state.parts.push({ cursor, count: got.events.length });
+      const number = baseRow() + state.events.length;
+      $('#eventRows .more-foot').before(...got.events.map((event, i) => listRow(event, number + i + 1, columns, colors)));
+      state.events.push(...got.events);
+      state.shown += 1;
+    }
+    state.nextCursor = got.next; state.more = got.more;
+    if (state.shown > MORE_PARTS) {             // the oldest part leaves the page
+      const { count } = state.parts[state.partFirst];
+      rows.slice(0, count).forEach((row) => row.remove());
+      state.events.splice(0, count);
+      state.partFirst += 1; state.shown -= 1;
+    }
+  });
+  renderMeta(false);
+  readAhead(f);
+}
+
+async function loadPrevious() {
+  if (!loadMoreMode() || state.loadingPart || !state.partFirst) return;
+  const f = state.applied || readFilters();
+  const part = state.parts[state.partFirst - 1];
+  const got = await readPart(f, part.cursor, part.count);
+  if (!got) return;
+  const columns = visibleColumns();
+  const colors = rowColors();
+  changeRows((rows) => {
+    part.count = got.events.length;
+    state.partFirst -= 1; state.shown += 1;
+    const number = baseRow();
+    rows[0].before(...got.events.map((event, i) => listRow(event, number + i + 1, columns, colors)));
+    state.events.unshift(...got.events);
+    if (state.shown > MORE_PARTS) {             // the newest part leaves; "Load more" reads it again
+      const last = state.parts[state.partFirst + state.shown - 1];
+      rows.slice(rows.length - last.count).forEach((row) => row.remove());
+      state.events.splice(state.events.length - last.count, last.count);
+      state.shown -= 1;
+      state.nextCursor = last.cursor; state.more = true;
+    }
+  });
+  renderMeta(false);
+}
+
 function showTop() {
   const wrap = $('#tableWrap');
   wrap.scrollTop = 0;
@@ -641,6 +785,8 @@ async function goToRow(wanted) {
   const f = state.applied || readFilters();
   const step = scrollMode() ? Scroller.CHUNK : Number(f.size);
   const byLog = state.numbered;      // filtered: "#" means the number in the whole list
+  // New events move the numbers. A jump counts from the log as it is now, for finding and showing alike.
+  if (byLog) state.numberAnchor = null;
   if (!byLog && !f.q && scrollMode() && Scroller.indexed()) { Scroller.show(wanted); return; }
   const mine = ++state.requestId;
   if (scrollMode()) Scroller.stop();
@@ -660,6 +806,7 @@ async function goToRow(wanted) {
         progress(`Counting events… ${formatNumber(place.total)}`);
         await new Promise((resolve) => { setTimeout(resolve, 300); });
       }
+      if (byLog && place.numbers) state.numberAnchor = place.numbers;
       number = byLog && place.found !== null ? place.found + 1 : Math.min(wanted, place.total);
       if (number) place = { ...(await findPlace(filters, Math.floor((number - 1) / step) * step, place.anchor)), total: place.total };
     } else {
@@ -670,11 +817,12 @@ async function goToRow(wanted) {
         const params = pageParams(f, 1, cursor);
         params.set('step', String(step));
         params.set('want', String(number - found));
-        if (byLog) { params.set('at', String(wanted)); params.set('anchor', JSON.stringify(state.numberAnchor)); }
+        if (byLog) { params.set('at', String(wanted)); if (state.numberAnchor) params.set('anchor', JSON.stringify(state.numberAnchor)); }
         const data = await api(`/api/events/positions?${params}`);
         if (!current()) return;
         cursors.push(...data.cursors);
         found += data.matched; cursor = data.next_cursor;
+        if (data.numbers) state.numberAnchor = data.numbers;
         if (data.done || data.reached) break;
         progress(`Searching the text up to #${formatNumber(number)} · ${formatNumber(found)}`);
       }
@@ -683,6 +831,10 @@ async function goToRow(wanted) {
   } catch (error) { toast(friendly(error), 'error'); giveUp(); return; }
   if (!current()) return;
   if (!number) { toast('There are no events in this list.', 'info'); giveUp(); return; }
+  if (byLog) {
+    const at = () => Number($('#eventRows tr.is-target td.row-number')?.textContent.replace(/,/g, ''));
+    setTimeout(() => { if (at() && at() < wanted) toast(`#${formatNumber(wanted)} is not in this list. It ends at #${formatNumber(at())}.`, 'info'); }, 300);
+  }
   if (!byLog && number < wanted) toast(`The list ends at #${formatNumber(number)}.`, 'info');
   $('#searchProgress').hidden = true;
   state.searching = false;
@@ -828,8 +980,8 @@ const pageKey = () => `${safeStorage((s) => s.getItem('eventPaging'))}&${pagePar
 function keepPage() {
   const scroll = scrollMode() ? Scroller.keep() : null;
   if (!scroll && (scrollMode() || state.searching || !state.events.length)) { sessionStorage.removeItem('keptPage'); return; }
-  const { page, cursors, offsets, events, nextCursor, more, capped, scanned, numbered, numberAnchor, numberTotal } = state;
-  try { sessionStorage.setItem('keptPage', JSON.stringify(scroll ? { key: pageKey(), scroll, numbered, numberAnchor, numberTotal } : { key: pageKey(), top: $('#tableWrap').scrollTop, page, cursors, offsets, events, nextCursor, more, capped, scanned })); } catch (error) { /* too large: searched again next time */ }
+  const { page, cursors, offsets, events, nextCursor, more, capped, scanned, numbered, numberAnchor, numberTotal, parts, partFirst, shown } = state;
+  try { sessionStorage.setItem('keptPage', JSON.stringify(scroll ? { key: pageKey(), scroll, numbered, numberAnchor, numberTotal } : { key: pageKey(), top: $('#tableWrap').scrollTop, page, cursors, offsets, events, nextCursor, more, capped, scanned, parts, partFirst, shown })); } catch (error) { /* too large: searched again next time */ }
 }
 function restorePage(link) {
   if (link.has('alert') || link.has('record') || performance.getEntriesByType('navigation')[0]?.type === 'reload') return false;
@@ -904,10 +1056,8 @@ document.addEventListener('DOMContentLoaded', () => {
   addEventListener('resize', debounce(() => { if (innerWidth !== width) { width = innerWidth; loadTimeline(); } }, 300));
   $('#resetFilters').addEventListener('click', () => { state.marked = null; chartRange = null; $('#filterForm').reset(); writeFilters({}); startOver(); });
   $('#refreshEvents').addEventListener('click', () => startOver());
-  $('#tableWrap').addEventListener('scroll', () => {
-    const box = $('#tableWrap');
-    if (!state.failed && !state.stopped && box.scrollHeight - box.scrollTop - box.clientHeight < 400) loadMore();
-  }, { passive: true });
+  // "Load more", "End" and messages stay in the middle of what is in view, however wide the table is
+  new ResizeObserver(() => $('#tableWrap').style.setProperty('--view-width', `${$('#tableWrap').clientWidth}px`)).observe($('#tableWrap'));
   $('#olderPage').addEventListener('click', goOlder);
   $('#newerPage').addEventListener('click', goNewer);
   $('#searchInput').addEventListener('input', () => { $('#pendingSearch').hidden = true; markFields(); });

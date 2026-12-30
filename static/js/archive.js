@@ -117,7 +117,9 @@ function draw(data) {
   const children = top ? V.folders.filter((f) => !f.parent) : inside;
   const tiles = children.map((f) => tile(f.id, f.name, f.count, folderMenu(f)));
   if (top && data.unsorted) tiles.push(tile('', 'Unsorted', data.unsorted));
-  $('#archiveTiles').replaceChildren(...(tiles.length || !top ? tiles : [h('div', { class: 'empty-state' }, 'No archives.')]));
+  const none = () => h('div', { class: 'empty-state' }, h('span', { class: 'folder-icon is-empty', 'aria-hidden': 'true' }), h('p', null, 'No archives.'),
+    h('button', { class: 'button button-primary button-small', type: 'button', onClick: () => $('#newArchive').click() }, 'Create archive'));
+  $('#archiveTiles').replaceChildren(...(tiles.length || !top ? tiles : [none()]));
   $('#archiveBar').hidden = top;
   $('.table-wrap').hidden = top;
   $('#archiveRows').replaceChildren(...V.alerts.slice(0, V.shown).map((a, index) => h('tr', { class: 'clickable-row', tabindex: '0',

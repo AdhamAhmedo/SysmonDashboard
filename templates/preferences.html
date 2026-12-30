@@ -15,12 +15,6 @@
   </nav>
   <div class="settings-content">
     <div class="settings-section" id="general" data-section="general">
-  <section class="panel" id="searchSettings">
-    <div class="panel-heading"><div><h2>Search</h2></div></div>
-    <label class="switch-row"><span>Search at once on Filter and Exclude</span><input type="checkbox" role="switch" class="switch" id="instantSearch" aria-describedby="instantSearchHelp"></label>
-    <p class="muted switch-help" id="instantSearchHelp">Off: Filter and Exclude in the event details only add to the search box. Several can be chosen; the search runs when Search is selected.<br>On: the search runs immediately. The details stay open.</p>
-  </section>
-
   <section class="panel" id="eventList">
     <div class="panel-heading"><div><h2>Events list</h2></div></div>
     <label class="switch-row"><span>Loading style</span><select class="select-control" id="eventPaging" aria-describedby="eventPagingHelp"><option value="pages">Pagination</option><option value="scroll">Infinite scrolling</option><option value="more">Load more</option></select></label>
@@ -37,7 +31,7 @@
       <tbody><tr><td>10:42:07</td><td>Process Create</td><td>C:\Windows\System32\cmd.exe</td></tr>
         <tr><td>10:42:09</td><td>Network Connection</td><td>C:\Program Files\Browser\app.exe</td></tr></tbody>
     </table></div>
-    <div class="view-actions"><button class="button button-primary button-small" id="viewApply" type="button">Apply</button></div>
+    <div class="view-actions"><button class="button button-primary button-small" id="viewApply" type="button" hidden>Apply</button></div>
   </section>
 
   <section class="panel" id="updates">

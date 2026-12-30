@@ -20,13 +20,6 @@
     if (section.id === 'logs') checkChosen();
   }
 
-  /* ---------- search: kept in this browser ---------- */
-  function setupSearchSettings() {
-    const box = $('#instantSearch');
-    box.checked = safeStorage((s) => s.getItem('instantSearch')) === 'on';
-    box.addEventListener('change', () => safeStorage((s) => s.setItem('instantSearch', box.checked ? 'on' : 'off')));
-  }
-
   /* ---------- events list: pages or scrolling, kept in this browser ---------- */
   function setupListSettings() {
     const paging = $('#eventPaging'), top = $('#eventPageTop');
@@ -185,7 +178,6 @@
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
-    setupSearchSettings();
     setupListSettings();
     $('#sysmonOn').addEventListener('change', (e) => change({ sysmon: e.target.checked }));
     $('#windowsOn').addEventListener('change', (e) => change({ windows: e.target.checked }));

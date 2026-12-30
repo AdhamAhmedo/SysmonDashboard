@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.27.0 - 2026-12-30
+
+Simpler settings and a clearer empty archive.
+
+### Added
+- **Empty Archive:** An empty folder picture and a **Create archive** button.
+
+### Changed
+- **Events View:** **Apply** shows only when there is a change to apply.
+
+### Removed
+- **Search at Once Setting:** **Filter** and **Exclude** always add to the search box; **Search** runs it.
+
 ## 2.26.0 - 2026-12-30
 
 A faster Load more, chart movement, quieter default alert rules and fixes.

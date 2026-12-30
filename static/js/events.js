@@ -1106,7 +1106,6 @@ function applyFieldFilter(name, value, exclude) {
   const isFilter = /==|!=|&&|\|\||\bcontains\b/.test(now);
   const before = !now ? '' : (isFilter ? (/\bor\b|\|\|/.test(now) ? `(${now}) && ` : `${now} && `) : `${now.split(/\s+/).join(' && ')} && `);
   $('#searchInput').value = before + part;
-  if (safeStorage((s) => s.getItem('instantSearch')) === 'on') { startOver(); markFields(); return; }     // the details stay open
   showPending();
   markFields();
 }

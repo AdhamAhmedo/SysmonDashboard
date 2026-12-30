@@ -76,7 +76,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const rows = document.getElementById('viewRows');
   if (!rows) return;
   const borders = document.getElementById('viewBorders'), preview = document.getElementById('viewPreview');
-  const show = () => { preview.dataset.rows = rows.value; preview.dataset.borders = borders.checked ? 'on' : ''; };
+  const apply = document.getElementById('viewApply');
+  const show = () => {
+    preview.dataset.rows = rows.value; preview.dataset.borders = borders.checked ? 'on' : '';
+    const now = document.documentElement.dataset;
+    apply.hidden = rows.value === (now.rows || '') && borders.checked === (now.borders === 'on');
+  };
   rows.value = document.documentElement.dataset.rows;
   borders.checked = document.documentElement.dataset.borders === 'on';
   show();
@@ -85,6 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('viewApply').addEventListener('click', () => {
     safeStorage((s) => s.setItem('eventView', JSON.stringify({ rows: rows.value, borders: borders.checked })));
     applyView();
+    show();
     toast('View applied.', 'success');
   });
 });

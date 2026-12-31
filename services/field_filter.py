@@ -52,7 +52,7 @@ def _unquote(token):
     return token[1:-1] if len(token) > 1 and token[0] == token[-1] and token[0] in "\"'" else token
 
 
-def _values(event, name):
+def _values(event, name, fold=True):
     """The values a name stands for in one event; empty when the event does not have it."""
     if name in ("id", "event_id"):
         found = [event.get("id")]
@@ -67,7 +67,8 @@ def _values(event, name):
     else:
         wanted = ANY_OF.get(name, (name,))
         found = [value for key, value in event.get("fields", {}).items() if key.lower() in wanted]
-    return [str(event_service._flat(v)).casefold() for v in found if v not in (None, "")]
+    values = [str(event_service._flat(v)) for v in found if v not in (None, "")]
+    return [v.casefold() for v in values] if fold else values
 
 
 def _number(text):
@@ -77,25 +78,25 @@ def _number(text):
         return None
 
 
-def _comparison(name, operator, value):
-    name, value = name.lower(), value.casefold()
+def _comparison(name, operator, value, fold=True):
+    name, value = name.lower(), value.casefold() if fold else value
     if operator in (">", "<", ">=", "<="):
         limit = _number(value)
         if limit is None:
             raise InputError(f"'{operator}' needs a number.")
         test = {">": int.__gt__, "<": int.__lt__, ">=": int.__ge__, "<=": int.__le__}[operator]
-        return lambda e: any(n is not None and test(n, limit) for n in map(_number, _values(e, name)))
+        return lambda e: any(n is not None and test(n, limit) for n in map(_number, _values(e, name, fold)))
     if operator == "!=":                      # the field is there, and none of its values is this one
-        return lambda e: bool(_values(e, name)) and value not in _values(e, name)
+        return lambda e: bool(_values(e, name, fold)) and value not in _values(e, name, fold)
     if operator in ("==", "="):
-        return lambda e: value in _values(e, name)
+        return lambda e: value in _values(e, name, fold)
     check = {"startswith": str.startswith, "endswith": str.endswith}.get(operator, str.__contains__)
-    return lambda e: any(check(v, value) for v in _values(e, name))
+    return lambda e: any(check(v, value) for v in _values(e, name, fold))
 
 
 class _Parser:
-    def __init__(self, parts):
-        self.parts, self.at, self.highlight, self.negated = parts, 0, [], 0
+    def __init__(self, parts, fold=True):
+        self.parts, self.at, self.highlight, self.negated, self.fold = parts, 0, [], 0, fold
 
     def peek(self, offset=0):
         index = self.at + offset
@@ -148,22 +149,33 @@ class _Parser:
             if (not self.negated and operator != "!=" and operator[0] not in "<>" and len(value) > 1
                     and first.lower() not in ("id", "event_id")):
                 self.highlight.append(value)
-            return _comparison(first, operator, value)
-        text = _unquote(first).casefold()
+            return _comparison(first, operator, value, self.fold)
+        text = _unquote(first)
         if not self.negated:
-            self.highlight.append(text)
-        return lambda e: text in event_service._haystack(e)
+            self.highlight.append(text.casefold())
+        found = event_service.word_test(text.casefold() if self.fold else text, text != first)
+        return lambda e: found(event_service._haystack(e, self.fold))
 
 
 def build(text):
     """(test, words to highlight) for the search text; test is None when there is nothing to search."""
-    parts = tokens(text or "")
+    text = (text or "").strip()
+    fold = not text.lower().startswith("case:")       # "case:" in front: capitals matter
+    if not fold:
+        text = text[5:].strip()
+    parts = tokens(text)
     if not is_filter(parts):
-        words = event_service.parse_search_terms(text)
-        return ((lambda e: event_service._matches_text(e, words)) if words else None), words
+        found = [(quoted or word, bool(quoted)) for quoted, word in re.findall(r'"([^"]+)"|(\S+)', text)]
+        tests = [event_service.word_test(term.casefold() if fold else term, quoted) for term, quoted in found]
+
+        def matches(event):
+            haystack = event_service._haystack(event, fold)
+            return all(test(haystack) for test in tests)
+
+        return (matches if tests else None), [term.casefold() for term, _ in found]
     if len(parts) > 100:
         raise InputError("The filter is too long.")
-    parser = _Parser(parts)
+    parser = _Parser(parts, fold)
     test = parser.either()
     if parser.at < len(parts):
         raise InputError("There is an extra closing bracket.")

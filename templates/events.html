@@ -69,7 +69,8 @@
   </div>
   <form class="filter-toolbar" id="filterForm" data-windows="{{ '1' if sources.windows else '' }}" data-sysmon="{{ '1' if sources.sysmon else '' }}" data-color-rows="{{ '1' if sources.color_rows else '' }}" data-color-marker="{{ '1' if sources.color_marker else '' }}" data-color-strength="{{ sources.color_strength }}" data-sysmon-color="{{ sources.sysmon_color }}" data-windows-color="{{ sources.windows_color }}" role="search" aria-label="Filter events">
     <div class="search-box"><button class="search-go" type="submit" title="Search" aria-label="Search">⌕</button>
-      <input aria-label="Search events" id="searchInput" type="search" placeholder="Search, filter (DestinationPort == 443), or go to a row (#5000)" maxlength="500" autocomplete="off"></div>
+      <input aria-label="Search events" id="searchInput" type="search" placeholder="Search, filter (DestinationPort == 443), or go to a row (#5000)" maxlength="500" autocomplete="off">
+      <button class="match-case" id="matchCase" type="button" aria-pressed="false" aria-label="Match capital letters" title="Match capital letters">Aa</button></div>
     <div class="saved-bar" id="savedBar" role="group" aria-label="Saved searches" hidden></div>
     <div class="menu-wrap saved-wrap">
       <button class="button button-secondary button-small icon-button" type="button" id="savedButton" title="Save or manage searches" aria-label="Saved searches" aria-haspopup="true" aria-expanded="false" aria-controls="savedMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4zM12 7v6M9 10h6"/></svg></button>

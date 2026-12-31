@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.29.1 - 2026-12-31
+
+Small improvements to search, the event list and Load more.
+
+### Added
+- **Match Case:** **Aa** in the search box makes capital letters matter.
+- **Chosen Event:** The event you open stays marked in the list.
+
+### Changed
+- **Words in Quotes:** Find the word on its own, not inside a longer word; this also applies to color rules that use quotes.
+- **Load More:** At most 100 rows at a time; **Load previous** runs by itself one second after it comes into view.
+
+### Fixed
+- **Go to Row (#):** No longer stays inside a search that has no results.
+
 ## 2.29.0 - 2026-12-30
 
 Add an exception straight from an alert.

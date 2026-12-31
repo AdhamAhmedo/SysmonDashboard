@@ -263,6 +263,16 @@ function renderColumnsMenu() {
 }
 
 /* ---------- filters: controls <-> URL ---------- */
+const showMatchCase = () => $('#matchCase').setAttribute('aria-pressed', String(/^\s*case:/i.test($('#searchInput').value)));
+/* "Load more" adds at most 100 rows at a time: bigger parts make it slow. */
+function partSize() {
+  const select = $('#pageSize');
+  const more = loadMoreMode();
+  $$('option', select).forEach((o) => { o.hidden = o.disabled = more && Number(o.value) > 100; });
+  if (more && Number(select.value) > 100) select.value = '100';
+  return select.value;
+}
+
 function readFilters() {
   const view = currentView();
   return {
@@ -270,7 +280,7 @@ function readFilters() {
     view: windowsOn() && (view !== 'both' || typePicker.values().length) ? view : '', log: logPicker ? logPicker.values().join(',') : '',
     q: $('#searchInput').value.trim(), type: typePicker.values().join(','), mode: $('#timeMode').value,
     at: localInputToIso($('#atTime').value), tol: $('#atTol').value,
-    from: localInputToIso($('#fromTime').value), to: localInputToIso($('#toTime').value), size: $('#pageSize').value,
+    from: localInputToIso($('#fromTime').value), to: localInputToIso($('#toTime').value), size: partSize(),
   };
 }
 
@@ -421,6 +431,12 @@ function emptyText() {
 
 const blank = () => h('span', { class: 'is-blank' });
 
+const eventKey = (event) => `${event.source || ''}:${event.record_id}`;
+function selectEvent(event) {
+  state.selected = eventKey(event);
+  $$('#eventRows tr.clickable-row').forEach((row) => row.classList.toggle('is-selected', row.dataset.key === state.selected));
+}
+
 function eventRow(event, number, columns, colors, open) {
   const row = h('tr', { tabindex: '0', class: 'clickable-row', 'aria-label': `${windowsOn() ? `${event.source ? event.log : 'Sysmon'}: ` : ''}${typeName(event)} at ${formatTime(event.time)}. Press Enter for details.` },
     h('td', { class: 'row-number' }, formatNumber(event.number || number)), columns.map((c) => cellFor(c, event)));
@@ -431,8 +447,11 @@ function eventRow(event, number, columns, colors, open) {
   if (colors.use && colors.marker) row.classList.add('marked');
   if (colors.sourceHidden) row.title = event.source ? event.log : 'Sysmon';
   if (widthMode() !== 'auto') [...row.cells].forEach((td) => { td.title = td.title || td.textContent; });
-  row.addEventListener('click', open);
-  row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  row.dataset.key = eventKey(event);
+  if (row.dataset.key === state.selected) row.classList.add('is-selected');
+  const choose = () => { selectEvent(event); open(); };
+  row.addEventListener('click', choose);
+  row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(); } });
   return row;
 }
 
@@ -451,6 +470,18 @@ function moreHead(columns) {
   else if (state.offsets[state.page]) row = noteRow('Back to the start of the list', columns, () => startOver());
   row?.classList.add('more-head');
   return row;
+}
+let headTimer = 0;
+let headSight = null;
+function watchHead(row) {
+  headSight?.disconnect();
+  clearTimeout(headTimer);
+  if (!row || !state.partFirst) return;
+  headSight = new IntersectionObserver((entries) => {
+    clearTimeout(headTimer);
+    if (entries[entries.length - 1].isIntersecting) headTimer = setTimeout(() => { if (row.isConnected) loadPrevious(); }, 1000);
+  });
+  headSight.observe(row.querySelector('button') || row);
 }
 function moreFoot(columns) {
   const row = state.more ? noteRow('Load more', columns, loadMore) : noteRow('End', columns);
@@ -491,7 +522,7 @@ function renderTable() {
   table.classList.remove('has-target');
   applyWidths();
   $('#eventRows').replaceChildren(...rows);   // swapped in one step: the page never collapses, so it never jumps
-  if (loadMoreMode()) freezeColumns();
+  if (loadMoreMode()) { freezeColumns(); watchHead($('#eventRows .more-head')); }
 }
 
 /* The details, numbered by the row in the whole list. */
@@ -500,7 +531,7 @@ function showDetail(items, index, base, listTotal = null) {
   const total = state.numbered ? state.numberTotal : listTotal ?? (found ? Number(found[1].replace(/,/g, '')) : 0);
   const whole = total ? { numbers: items.map((item, i) => item.number || base + i + 1), total } : null;
   EventDetail.open({
-    whole, items, index, terms: state.highlight || parseTerms($('#searchInput').value),
+    whole, items, index, onShow: selectEvent, terms: state.highlight || parseTerms($('#searchInput').value),
     load: async (item) => { const data = await api(recordUrl(item)); return { event: data.event, source: 'live', alert: null }; },
   });
 }
@@ -683,6 +714,7 @@ function changeRows(change) {
   if (head) $('#eventRows').prepend(head);
   $('#eventRows .more-foot').replaceWith(moreFoot(columns));
   if (seen?.isConnected) box.scrollTop += seen.getBoundingClientRect().top - before;
+  watchHead(head);
 }
 
 async function loadMore() {
@@ -894,8 +926,13 @@ async function goNewer() {
 function startOver(moving = false) {
   const wanted = jumpNumber($('#searchInput').value);
   if (wanted) {   // the list stays as it is filtered; only the place changes
-    $('#searchInput').value = state.applied?.q || '';
+    if (state.applied?.q && !state.events.length && !state.searching) {
+      $('#searchInput').value = '';
+      toast('The search had no results, so it was cleared.', 'info');
+      startOver();
+    } else $('#searchInput').value = state.applied?.q || '';
     goToRow(wanted);
+    showMatchCase();
     return;
   }
   const moment = detectMoment($('#searchInput').value);
@@ -1035,6 +1072,15 @@ document.addEventListener('DOMContentLoaded', () => {
   renderTable();
   (logPicker ? [$('#logFilter')] : []).forEach((input) => input.addEventListener('change', () => { showSourceInputs(); startOver(); }));
   $('#filterForm').addEventListener('submit', (e) => { e.preventDefault(); startOver(); });
+  // "Aa" writes case: in front of the text, so saved searches and exports keep it
+  $('#matchCase').addEventListener('click', () => {
+    const box = $('#searchInput');
+    box.value = /^\s*case:/i.test(box.value) ? box.value.replace(/^\s*case:\s*/i, '') : `case: ${box.value}`;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    showMatchCase();
+    box.focus();
+  });
+  $('#searchInput').addEventListener('input', showMatchCase);
   ['typeFilter', 'pageSize', 'atTime', 'atTol', 'fromTime', 'toTime'].forEach((id) => $(`#${id}`).addEventListener('change', () => startOver()));
   $('#timeMode').addEventListener('change', () => {
     chartRange = null;

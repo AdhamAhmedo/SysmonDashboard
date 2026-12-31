@@ -298,6 +298,7 @@ const EventDetail = (() => {
     const item = state.items[state.index];
     if (!item) return;
     const mine = ++state.token;
+    state.onShow?.(item);
     const drawer = el('eventDrawer');
     if (drawer.hidden) state.lastFocus = document.activeElement;
     drawer.hidden = false;
@@ -353,8 +354,8 @@ const EventDetail = (() => {
   }
   new MutationObserver(() => requestAnimationFrame(fitTitle)).observe(document.getElementById('drawerTitle'), { childList: true, characterData: true, subtree: true });
 
-  function open({ items, index = 0, terms = [], load, onAlertChanged = null, whole = null }) {
-    Object.assign(state, { whole, items, index, terms, load, back: [], onAlertChanged, showRule: false, tab: safeStorage((s) => s.getItem('eventTab')) || 'details' });
+  function open({ items, index = 0, terms = [], load, onAlertChanged = null, whole = null, onShow = null }) {
+    Object.assign(state, { whole, onShow, items, index, terms, load, back: [], onAlertChanged, showRule: false, tab: safeStorage((s) => s.getItem('eventTab')) || 'details' });
     if (!['details', 'raw', 'related'].includes(state.tab)) state.tab = 'details';
     show();
   }

@@ -329,17 +329,23 @@ def _painted(events, items):
 
 # ------------------------------------------------------------------- searching
 
-def _haystack(event):
+def _haystack(event, fold=True):
     parts = [event["id"], event["details"], event["process"], event["computer"],
              event.get("type_name") or schema.event_name(event["id"]), event.get("log", ""),
              event["time"], event["time"].replace("T", " "), event.get("src", ""), event.get("dst", "")]
     parts.extend(_flat(value) for value in event["fields"].values())
-    return " ".join(parts).casefold()
+    text = " ".join(str(part) for part in parts)
+    return text.casefold() if fold else text
 
 
-def _matches_text(event, terms):
-    haystack = _haystack(event)
-    return all(term in haystack for term in terms)
+def word_test(term, quoted):
+    """A test on the text of an event. A "quoted" term must stand on its own, not inside a longer word."""
+    if not quoted:
+        return lambda haystack: term in haystack
+    before = r"(?<!\w)" if re.match(r"\w", term[:1]) else ""
+    after = r"(?!\w)" if re.match(r"\w", term[-1:]) else ""
+    pattern = re.compile(before + re.escape(term) + after)
+    return lambda haystack: bool(pattern.search(haystack))
 
 
 def parse_search_terms(text):
